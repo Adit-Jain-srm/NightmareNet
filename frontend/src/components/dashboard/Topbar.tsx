@@ -68,11 +68,16 @@ export function Topbar({
           type="button"
           onClick={onOpenCommandPalette}
           className="group flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-xs text-slate-400 transition-colors hover:border-white/[0.12] hover:text-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neural/50"
-          aria-label="Open command palette"
         >
           <IconSearch size={13} />
-          <span className="hidden sm:inline">Search or jump…</span>
-          <kbd className="hidden items-center gap-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-flex">
+          <span className="sr-only">Search or jump…</span>
+          <span aria-hidden="true" className="hidden sm:inline">
+            Search or jump…
+          </span>
+          <kbd
+            aria-hidden="true"
+            className="hidden items-center gap-0.5 rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-flex"
+          >
             <IconCommand size={10} />K
           </kbd>
         </button>

@@ -228,7 +228,7 @@ export function Sidebar({
                             ? "bg-neural/[0.08] text-neural"
                             : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200",
                         ].join(" ")}
-                        aria-label={item.label}
+                        aria-label={collapsed ? item.label : undefined}
                         aria-current={active ? "page" : undefined}
                         title={collapsed ? item.label : undefined}
                       >
@@ -278,7 +278,7 @@ export function Sidebar({
                               ? "bg-neural/[0.08] text-neural"
                               : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200",
                           ].join(" ")}
-                          aria-label={item.label}
+                          aria-label={collapsed ? item.label : undefined}
                           aria-current={active ? "page" : undefined}
                           title={collapsed ? item.label : undefined}
                         >
