@@ -27,25 +27,6 @@ const { mockDisconnect, mockReconnect, mockUseWebSocket } = vi.hoisted(() => ({
 
 /* ── Module mocks ── */
 
-vi.mock("framer-motion", () => {
-  const createMotionMock = (tag: string) =>
-    function MockMotion(props: Record<string, unknown>) {
-      const { children, initial, animate, exit, transition, whileInView, viewport, ...rest } =
-        props;
-      void initial;
-      void animate;
-      void exit;
-      void transition;
-      void whileInView;
-      void viewport;
-      return React.createElement(tag, rest, children as React.ReactNode);
-    };
-  return {
-    motion: new Proxy({}, { get: (_t, prop: string) => createMotionMock(prop) }),
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  };
-});
-
 vi.mock("@/lib/api", () => ({
   createPipeline: (...args: unknown[]) => mockCreatePipeline(...args),
   getPipelineStatus: (...args: unknown[]) => mockGetPipelineStatus(...args),

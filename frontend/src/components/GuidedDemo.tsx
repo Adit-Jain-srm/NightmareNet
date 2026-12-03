@@ -74,6 +74,7 @@ export default function GuidedDemo() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showNightmare, setShowNightmare] = useState(false);
+  const [sampleIdx, setSampleIdx] = useState(0);
 
   const handoffToDashboard = useCallback(() => {
     if (typeof window !== "undefined" && text.trim()) {
@@ -106,13 +107,21 @@ export default function GuidedDemo() {
     setStep(2);
   }, []);
 
+  const cycleSample = useCallback(() => {
+    const next = (sampleIdx + 1) % SAMPLES.length;
+    setSampleIdx(next);
+    setText(SAMPLES[next]);
+  }, [sampleIdx]);
+
   const reset = useCallback(() => {
     setStep(0);
     setResult(null);
     setShowNightmare(false);
     setError(null);
-    setText(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
-  }, []);
+    const next = (sampleIdx + 1) % SAMPLES.length;
+    setSampleIdx(next);
+    setText(SAMPLES[next]);
+  }, [sampleIdx]);
 
   const steps = [
     { label: "Your Text", active: step >= 0 },
@@ -195,7 +204,7 @@ export default function GuidedDemo() {
               <div className="flex items-center justify-between mt-4 gap-3 flex-wrap">
                 <div className="flex items-center gap-3 flex-wrap">
                   <button
-                    onClick={() => setText(SAMPLES[Math.floor(Math.random() * SAMPLES.length)])}
+                    onClick={cycleSample}
                     className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-neural transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" /> Try another example

@@ -4,34 +4,6 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 
 // Mock framer-motion to avoid animation complexity in tests
-vi.mock("framer-motion", () => {
-    const createMotionMock = (tag: string) =>
-        function MockMotionComponent(props: Record<string, unknown>) {
-            const {
-                children,
-                whileHover,
-                whileTap,
-                initial,
-                animate,
-                exit,
-                transition,
-                variants,
-                layout,
-                ref,
-                ...domProps
-            } = props;
-            void whileHover; void whileTap; void initial; void animate;
-            void exit; void transition; void variants; void layout;
-            return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode);
-        };
-
-    return {
-        motion: new Proxy({}, { get: (_t, prop: string) => createMotionMock(prop) }),
-        AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-        HTMLMotionProps: {},
-    };
-});
-
 // Mock useSounds hook
 vi.mock("@/lib/sounds", () => ({
     useSounds: () => ({

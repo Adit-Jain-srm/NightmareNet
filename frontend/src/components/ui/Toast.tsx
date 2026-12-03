@@ -104,6 +104,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (t) clearTimeout(t);
     timers.current.delete(id);
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    // Cancel pending SR announce so dismissed toast text is not re-injected.
+    if (announceTimer.current !== null) {
+      clearTimeout(announceTimer.current);
+      announceTimer.current = null;
+    }
+    setLiveMessage("");
   }, []);
 
   const push = useCallback<ToastContextValue["push"]>(

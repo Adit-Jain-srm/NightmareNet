@@ -5,38 +5,6 @@ import ResilienceLab from "@/components/ResilienceLab";
 import * as api from "@/lib/api";
 
 // Mock Framer Motion
-vi.mock("framer-motion", () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: React.forwardRef(function MockMotionDiv(
-      { children, initial, animate, exit, transition, whileInView, viewport, layoutId, ...props }: Record<string, unknown>,
-      ref: React.Ref<HTMLDivElement>
-    ) {
-      void initial;
-      void animate;
-      void exit;
-      void transition;
-      void whileInView;
-      void viewport;
-      void layoutId;
-      return React.createElement(
-        "div",
-        { ...(props as Record<string, unknown>), ref },
-        children as React.ReactNode
-      );
-    }),
-    circle: React.forwardRef(function MockMotionCircle(
-      { initial, animate, transition, ...props }: Record<string, unknown>,
-      ref: React.Ref<SVGCircleElement>
-    ) {
-      void initial;
-      void animate;
-      void transition;
-      return React.createElement("circle", { ...(props as Record<string, unknown>), ref });
-    }),
-  },
-}));
-
 // Mock Lucide icons
 vi.mock("lucide-react", () => ({
   GitCompareArrows: (props: Record<string, unknown>) => <span data-testid="icon-git-compare" {...props} />,
@@ -95,7 +63,7 @@ describe("ResilienceLab Component", () => {
 
     expect(screen.getByText("Baseline")).toBeInTheDocument();
     expect(screen.getByText("Challenge")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /compare/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Compare$/i })).toBeInTheDocument();
   });
 
   it("allows editing the input test text", () => {
@@ -153,7 +121,7 @@ describe("ResilienceLab Component", () => {
 
     render(<ResilienceLab />);
 
-    const compareBtn = screen.getByRole("button", { name: /compare/i });
+    const compareBtn = screen.getByRole("button", { name: /^Compare$/i });
     fireEvent.click(compareBtn);
 
     await waitFor(() => {
@@ -227,7 +195,7 @@ describe("ResilienceLab Component", () => {
 
     render(<ResilienceLab />);
 
-    const compareBtn = screen.getByRole("button", { name: /compare/i });
+    const compareBtn = screen.getByRole("button", { name: /^Compare$/i });
     fireEvent.click(compareBtn);
 
     expect(await screen.findByText("Network connection error")).toBeInTheDocument();
@@ -239,7 +207,7 @@ describe("ResilienceLab Component", () => {
     const textarea = screen.getByRole("textbox", { name: /test text for resilience comparison/i });
     fireEvent.change(textarea, { target: { value: "   " } });
 
-    const compareBtn = screen.getByRole("button", { name: /compare/i });
+    const compareBtn = screen.getByRole("button", { name: /^Compare$/i });
     expect(compareBtn).toBeDisabled();
   });
 });

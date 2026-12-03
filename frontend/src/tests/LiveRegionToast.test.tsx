@@ -18,29 +18,6 @@ vi.mock("@/lib/sounds", () => ({
   }),
 }));
 
-vi.mock("framer-motion", () => {
-  const createMock = (tag: string) =>
-    React.forwardRef(function MockMotion(
-      { children, ...props }: Record<string, unknown>,
-      ref: React.Ref<unknown>,
-    ) {
-      // Strip motion-specific props to avoid DOM warnings
-      const {
-        initial, animate, exit, transition, layout,
-        whileHover, whileTap,
-        ...domProps
-      } = props as Record<string, unknown>;
-      void initial; void animate; void exit; void transition;
-      void layout; void whileHover; void whileTap;
-      return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode);
-    });
-
-  return {
-    motion: { div: createMock("div") },
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  };
-});
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

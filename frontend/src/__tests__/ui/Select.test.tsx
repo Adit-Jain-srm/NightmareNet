@@ -4,26 +4,6 @@ import React from "react";
 import { Select, type SelectOption } from "@/components/ui/Select";
 
 // Mock framer-motion
-vi.mock("framer-motion", () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    ul: React.forwardRef(function MockMotionUl(
-      { children, initial, animate, exit, transition, ...props }: Record<string, unknown>,
-      ref: React.Ref<HTMLUListElement>
-    ) {
-      void initial;
-      void animate;
-      void exit;
-      void transition;
-      return React.createElement(
-        "ul",
-        { ...(props as Record<string, unknown>), ref },
-        children as React.ReactNode
-      );
-    }),
-  },
-}));
-
 const sampleOptions: SelectOption[] = [
   { value: "gpt2", label: "GPT-2 Base", hint: "124M params" },
   { value: "gpt2-medium", label: "GPT-2 Medium", hint: "355M params" },

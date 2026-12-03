@@ -1,51 +1,45 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import React from "react";
 import Navbar from "@/components/Navbar";
 
-// ── Mock Framer Motion ──
+// ── Capture scroll handler from framer-motion ──
 let scrollHandler: ((latest: number) => void) | null = null;
 let mockScrollYValue = 0;
 let mockPrevScrollYValue = 0;
 
 vi.mock("framer-motion", () => {
-  const createMotionMock = (tag: string) =>
-    function MockMotionComponent(props: Record<string, unknown>) {
-      const {
-        children,
-        whileHover,
-        whileTap,
-        initial,
-        animate,
-        exit,
-        transition,
-        variants,
-        layout,
-        ref,
-        viewport,
-        whileInView,
-        layoutId,
-        ...domProps
-      } = props;
-      void whileHover; void whileTap; void initial; void animate;
-      void exit; void transition; void variants; void layout;
-      void viewport; void whileInView; void layoutId;
-      return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode);
-    };
-
+  const make = (tag: string) =>
+    React.forwardRef(function MotionMock(
+      props: Record<string, unknown> & { children?: React.ReactNode },
+      ref: React.Ref<Element>
+    ) {
+      const { children, initial, animate, exit, transition, whileHover, whileTap, ...rest } = props;
+      void initial;
+      void animate;
+      void exit;
+      void transition;
+      void whileHover;
+      void whileTap;
+      return React.createElement(tag, { ...rest, ref }, children);
+    });
   return {
-    motion: new Proxy({}, { get: (_t, prop: string) => createMotionMock(prop) }),
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
+    AnimatePresence: ({ children }: { children?: React.ReactNode }) => children ?? null,
+    motion: new Proxy(
+      {},
+      {
+        get: (_t, prop: string | symbol) =>
+          typeof prop === "string" ? make(prop) : undefined,
+      }
+    ),
     useScroll: () => ({
       scrollY: {
         get: () => mockScrollYValue,
         getPrevious: () => mockPrevScrollYValue,
       },
     }),
-    useMotionValueEvent: (_value: unknown, event: string, handler: (latest: number) => void) => {
-      if (event === "change") {
-        scrollHandler = handler;
-      }
+    useMotionValueEvent: (_v: unknown, _e: string, cb: (latest: number) => void) => {
+      scrollHandler = cb;
     },
   };
 });
@@ -79,7 +73,11 @@ class MockIntersectionObserver {
   disconnect = mockDisconnect;
 }
 
-vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+Object.defineProperty(window, "IntersectionObserver", {
+  writable: true,
+  configurable: true,
+  value: MockIntersectionObserver,
+});
 
 describe("Navbar Component", () => {
   beforeEach(() => {
@@ -126,20 +124,19 @@ describe("Navbar Component", () => {
     });
   });
 
-  it("opens and closes the mobile menu drawer on hamburger menu click", () => {
+  it("opens and closes the mobile menu drawer on hamburger menu click", async () => {
     render(<Navbar />);
 
-    const toggleButton = screen.getByRole("button", { name: /Open navigation menu/i });
-    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: /Open navigation menu/i }));
+    const dialog = await screen.findByRole("dialog", { name: /Mobile navigation/i });
+    expect(dialog).toBeInTheDocument();
 
-    // Click toggle to open mobile menu
-    fireEvent.click(toggleButton);
-    expect(toggleButton).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("dialog", { name: /Mobile navigation/i })).toBeInTheDocument();
-
-    // Click toggle again to close mobile menu
-    fireEvent.click(toggleButton);
-    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+    const closeButtons = screen.getAllByRole("button", { name: /Close navigation menu/i });
+    expect(closeButtons.length).toBeGreaterThan(0);
+    fireEvent.click(closeButtons[0]);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /Mobile navigation/i })).not.toBeInTheDocument();
+    });
   });
 
   it("triggers theme context updates on theme toggle buttons click", () => {

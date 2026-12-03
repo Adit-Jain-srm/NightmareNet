@@ -3,19 +3,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React, { useMemo, useState } from "react";
 
-vi.mock("framer-motion", () => {
-  const mock = (tag: string) =>
-    React.forwardRef(function Motion(props: Record<string, unknown>, ref: React.Ref<HTMLElement>) {
-      const { children, initial, animate, exit, transition, ...rest } = props;
-      void initial; void animate; void exit; void transition;
-      return React.createElement(tag, { ...rest, ref }, children as React.ReactNode);
-    });
-  return {
-    motion: new Proxy({}, { get: (_t, p: string) => mock(p) }),
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  };
-});
-
 vi.mock("@/components/dashboard/useGlobalShortcuts", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@/components/dashboard/useGlobalShortcuts")>();
   return { ...mod, loadRecentPaletteIds: () => [], pushRecentPaletteId: vi.fn() };

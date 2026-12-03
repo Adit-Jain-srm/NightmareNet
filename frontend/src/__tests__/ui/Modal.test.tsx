@@ -4,26 +4,6 @@ import React from "react";
 import { Modal } from "@/components/ui/Modal";
 
 // Mock framer-motion
-vi.mock("framer-motion", () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: React.forwardRef(function MockMotionDiv(
-      { children, initial, animate, exit, transition, ...props }: Record<string, unknown>,
-      ref: React.Ref<HTMLDivElement>
-    ) {
-      void initial;
-      void animate;
-      void exit;
-      void transition;
-      return React.createElement(
-        "div",
-        { ...(props as Record<string, unknown>), ref },
-        children as React.ReactNode
-      );
-    }),
-  },
-}));
-
 describe("Modal Component", () => {
   const defaultProps = {
     open: true,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import React from "react";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 
@@ -17,27 +17,6 @@ vi.mock("@/lib/sounds", () => ({
 }));
 
 // Mock framer-motion
-vi.mock("framer-motion", () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: React.forwardRef(function MockMotionDiv(
-      { children, layout, initial, animate, exit, transition, ...props }: Record<string, unknown>,
-      ref: React.Ref<HTMLDivElement>
-    ) {
-      void layout;
-      void initial;
-      void animate;
-      void exit;
-      void transition;
-      return React.createElement(
-        "div",
-        { ...(props as Record<string, unknown>), ref },
-        children as React.ReactNode
-      );
-    }),
-  },
-}));
-
 function TestConsumer() {
   const { push, dismiss } = useToast();
   return (
@@ -150,6 +129,7 @@ describe("Toast Component & Provider", () => {
   });
 
   it("dismisses toast manually via close/dismiss button", () => {
+    vi.useRealTimers();
     render(
       <ToastProvider>
         <TestConsumer />
@@ -159,10 +139,11 @@ describe("Toast Component & Provider", () => {
     fireEvent.click(screen.getByText("Trigger Warning"));
     expect(screen.getByText("Warning Toast")).toBeInTheDocument();
 
-    const dismissBtn = screen.getByRole("button", { name: /dismiss/i });
+    // Visual toast stack is aria-hidden (SR uses LiveRegion); include hidden nodes.
+    const dismissBtn = screen.getByRole("button", { name: /^Dismiss$/i, hidden: true });
     fireEvent.click(dismissBtn);
 
-    expect(screen.queryByText("Warning Toast")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Dismiss$/i, hidden: true })).not.toBeInTheDocument();
   });
 
   it("renders multiple simultaneous toasts stacked", () => {

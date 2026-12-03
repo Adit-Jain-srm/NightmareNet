@@ -35,6 +35,7 @@
     "**/*.test.ts",
     "**/*.test.tsx",
     "**/__tests__/**",
-    "src/tests/**"
+    "src/tests/**",
+    "vitest.config.ts"
   ]
 }

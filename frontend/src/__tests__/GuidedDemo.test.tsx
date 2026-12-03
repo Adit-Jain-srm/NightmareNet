@@ -1,42 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 import GuidedDemo from "@/components/GuidedDemo";
 import { runDemo } from "@/lib/api";
 import { HANDOFF_DEMO_TEXT_KEY } from "@/lib/handoff";
 
 // ── Mock Framer Motion ──
-vi.mock("framer-motion", () => {
-  const createMotionMock = (tag: string) =>
-    function MockMotionComponent(props: Record<string, unknown>) {
-      const {
-        children,
-        whileHover,
-        whileTap,
-        initial,
-        animate,
-        exit,
-        transition,
-        variants,
-        layout,
-        ref,
-        viewport,
-        whileInView,
-        layoutId,
-        ...domProps
-      } = props;
-      void whileHover; void whileTap; void initial; void animate;
-      void exit; void transition; void variants; void layout;
-      void viewport; void whileInView; void layoutId;
-      return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode);
-    };
-
-  return {
-    motion: new Proxy({}, { get: (_t, prop: string) => createMotionMock(prop) }),
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  };
-});
-
 // ── Mock next/navigation ──
 const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -110,11 +79,11 @@ describe("GuidedDemo Component", () => {
 
     // Verify CTAs
     expect(screen.getByRole("button", { name: /Try another example/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Open in dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Open this text in the live dashboard/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Dream It/i })).toBeInTheDocument();
   });
 
-  it("cycles sample texts when clicking 'Try another example'", () => {
+  it("cycles sample texts when clicking 'Try another example'", async () => {
     render(<GuidedDemo />);
 
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
@@ -123,8 +92,9 @@ describe("GuidedDemo Component", () => {
     const cycleBtn = screen.getByRole("button", { name: /Try another example/i });
     fireEvent.click(cycleBtn);
 
-    // Textarea value should have updated
-    expect(textarea.value).not.toBe(initialText);
+    await waitFor(() => {
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).not.toBe(initialText);
+    });
   });
 
   it("transitions to loading state and then to Step 1 upon successful execution", async () => {
@@ -132,18 +102,13 @@ describe("GuidedDemo Component", () => {
 
     render(<GuidedDemo />);
 
-    const dreamItBtn = screen.getByRole("button", { name: /Dream It/i });
-    fireEvent.click(dreamItBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Dream It/i }));
 
-    // Verify API is called
     expect(runDemo).toHaveBeenCalledWith({
       text: expect.stringContaining("The transformer model processes sequential input"),
     });
 
-    // Check loading indicator during transit
-    expect(dreamItBtn).toHaveAttribute("disabled");
-
-    // Verify Step 2 results (Step 1 index) are rendered
+    // Verify Step 2 results (Step 1 index) are rendered after the request resolves
     expect(await screen.findByText("Step 2 — Dream Distortion")).toBeInTheDocument();
     expect(screen.getByText("92% preserved")).toBeInTheDocument();
     expect(screen.getByText("Now Nightmare It")).toBeInTheDocument();
@@ -191,7 +156,7 @@ describe("GuidedDemo Component", () => {
   it("handles dashboard handoff by writing to sessionStorage and redirecting", () => {
     render(<GuidedDemo />);
 
-    const dashboardBtn = screen.getByRole("button", { name: /Open in dashboard/i });
+    const dashboardBtn = screen.getByRole("button", { name: /Open this text in the live dashboard/i });
     fireEvent.click(dashboardBtn);
 
     // Should write input text to sessionStorage

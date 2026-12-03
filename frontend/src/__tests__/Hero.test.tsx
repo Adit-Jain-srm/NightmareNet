@@ -19,38 +19,6 @@ vi.mock("@gsap/react", () => ({
 }));
 
 // Mock framer-motion to avoid SVG animation/IntersectionObserver issues in tests
-vi.mock("framer-motion", () => {
-  const createMotionMock = (tag: string) =>
-    function MockMotionComponent(props: Record<string, unknown>) {
-      const {
-        children,
-        whileHover,
-        whileTap,
-        initial,
-        animate,
-        exit,
-        transition,
-        variants,
-        layout,
-        ref,
-        viewport,
-        whileInView,
-        layoutId,
-        ...domProps
-      } = props;
-      void whileHover; void whileTap; void initial; void animate;
-      void exit; void transition; void variants; void layout;
-      void viewport; void whileInView; void layoutId;
-      return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode);
-    };
-
-  return {
-    motion: new Proxy({}, { get: (_t, prop: string) => createMotionMock(prop) }),
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-    HTMLMotionProps: {},
-  };
-});
-
 describe("Landing Page Components", () => {
   const originalClipboard = navigator.clipboard;
 

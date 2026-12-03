@@ -3,18 +3,6 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 
-vi.mock("framer-motion", () => {
-  const mock = (tag: string) =>
-    function Motion(props: Record<string, unknown>) {
-      const { children, initial, animate, transition, ...rest } = props;
-      void initial;
-      void animate;
-      void transition;
-      return React.createElement(tag, rest, children as React.ReactNode);
-    };
-  return { motion: new Proxy({}, { get: (_t, p: string) => mock(p) }) };
-});
-
 vi.mock("@/lib/hooks", () => ({
   useDemoMode: () => ({ isLive: false, isLoading: false }),
 }));

@@ -5,28 +5,6 @@ import TrainingLab from "@/components/TrainingLab";
 import * as api from "@/lib/api";
 
 // Mock Framer Motion
-vi.mock("framer-motion", () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: React.forwardRef(function MockMotionDiv(
-      { children, initial, animate, exit, transition, whileInView, viewport, ...props }: Record<string, unknown>,
-      ref: React.Ref<HTMLDivElement>
-    ) {
-      void initial;
-      void animate;
-      void exit;
-      void transition;
-      void whileInView;
-      void viewport;
-      return React.createElement(
-        "div",
-        { ...(props as Record<string, unknown>), ref },
-        children as React.ReactNode
-      );
-    }),
-  },
-}));
-
 // Mock LiveRegion
 vi.mock("@/components/a11y/LiveRegion", () => ({
   LiveRegion: ({ message, assertive }: { message: string; assertive?: boolean }) => (
@@ -91,20 +69,30 @@ describe("TrainingLab Component", () => {
     expect(lrSlider).toHaveValue("0.0001");
   });
 
-  it("toggles switch buttons (early stopping, learned adversarial)", () => {
+  it("toggles switch buttons (early stopping, learned adversarial)", async () => {
     render(<TrainingLab />);
 
     const earlyStoppingSwitch = screen.getByRole("switch", { name: /early stopping/i });
     expect(earlyStoppingSwitch).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(earlyStoppingSwitch);
-    expect(earlyStoppingSwitch).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: /early stopping/i })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      );
+    });
 
     const learnedAdversarialSwitch = screen.getByRole("switch", { name: /learned adversarial/i });
     expect(learnedAdversarialSwitch).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(learnedAdversarialSwitch);
-    expect(learnedAdversarialSwitch).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => {
+      expect(screen.getByRole("switch", { name: /learned adversarial/i })).toHaveAttribute(
+        "aria-checked",
+        "true"
+      );
+    });
   });
 
   it("calls previewTrainingConfig on preview button click and renders phase schedule and recommendations", async () => {

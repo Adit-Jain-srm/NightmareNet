@@ -44,25 +44,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 
 // Mock Framer Motion
-vi.mock("framer-motion", () => {
-  const createMock = (tag: string) => React.forwardRef(function MockMotionComponent(
-    { children, initial, animate, exit, transition, whileHover, whileTap, ...props }: Record<string, unknown>,
-    ref: React.Ref<any>
-  ) {
-    void initial; void animate; void exit; void transition; void whileHover; void whileTap;
-    return React.createElement(tag, { ...(props as Record<string, unknown>), ref }, children as React.ReactNode);
-  });
-
-  return {
-    motion: {
-      div: createMock("div"),
-      section: createMock("section"),
-      button: createMock("button"),
-    },
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  };
-});
-
 const mockExperiments = [
   {
     id: "exp_123",
@@ -156,14 +137,14 @@ describe("ExperimentList Row Actions", () => {
     const deleteBtn = screen.getByRole("menuitem", { name: /Delete test-experiment/i });
     fireEvent.click(deleteBtn);
 
-    expect(await screen.findByText("Delete Experiment")).toBeInTheDocument();
+    expect(await screen.findByText(/Delete experiment/i)).toBeInTheDocument();
 
     const cancelBtn = screen.getByRole("button", { name: /Cancel/i });
     fireEvent.click(cancelBtn);
 
     expect(api.deleteExperiment).not.toHaveBeenCalled();
     await waitFor(() => {
-      expect(screen.queryByText("Delete Experiment")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Delete experiment/i)).not.toBeInTheDocument();
     });
   });
 
@@ -175,10 +156,12 @@ describe("ExperimentList Row Actions", () => {
     const deleteBtn = screen.getByRole("menuitem", { name: /Delete test-experiment/i });
     fireEvent.click(deleteBtn);
 
-    const confirmBtn = await screen.findByRole("button", { name: /Confirm Delete/i });
+    const confirmBtn = await screen.findByRole("button", { name: /^Delete$/i });
     fireEvent.click(confirmBtn);
 
-    expect(api.deleteExperiment).toHaveBeenCalledWith("exp_123");
+    await waitFor(() => {
+      expect(api.deleteExperiment).toHaveBeenCalledWith("exp_123");
+    });
 
     await waitFor(() => {
       expect(mockPushToast).toHaveBeenCalledWith(expect.objectContaining({
@@ -187,7 +170,7 @@ describe("ExperimentList Row Actions", () => {
       }));
     });
 
-    expect(screen.queryByText("Delete Experiment")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Delete experiment/i)).not.toBeInTheDocument();
   });
 
   it("Re-run multiplies strengths by 1.2 before calling createPipeline", async () => {
@@ -266,14 +249,20 @@ describe("ExperimentList Row Actions", () => {
     const exportBtn = screen.getByRole("menuitem", { name: /Export test-experiment run report as CSV/i });
     fireEvent.click(exportBtn);
 
-    // While pending, the menu item should be disabled
-    expect(exportBtn).toBeDisabled();
+    // While pending, the kebab trigger should be disabled via loading set
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Row actions for test-experiment/i })
+      ).toBeDisabled();
+    });
 
     // Resolve it
     resolveExport!(new Blob(["test"], { type: "text/csv" }));
 
     await waitFor(() => {
-      expect(screen.queryByRole("menuitem", { name: /Export test-experiment run report as CSV/i })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Row actions for test-experiment/i })
+      ).not.toBeDisabled();
     });
   });
 
@@ -286,7 +275,7 @@ describe("ExperimentList Row Actions", () => {
     const deleteBtn = screen.getByRole("menuitem", { name: /Delete test-experiment/i });
     fireEvent.click(deleteBtn);
 
-    const confirmBtn = await screen.findByRole("button", { name: /Confirm Delete/i });
+    const confirmBtn = await screen.findByRole("button", { name: /^Delete$/i });
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {

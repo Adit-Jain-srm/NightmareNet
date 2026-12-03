@@ -3,28 +3,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 
-vi.mock("framer-motion", () => {
-    const createMotionMock = (tag: string) =>
-        React.forwardRef(function MockMotionComponent(
-            props: Record<string, unknown>,
-            ref: React.Ref<HTMLElement>
-        ) {
-            const {
-                children, whileHover, whileTap, initial, animate, exit,
-                transition, variants, layout, ...domProps
-            } = props;
-            void whileHover; void whileTap; void initial; void animate;
-            void exit; void transition; void variants; void layout;
-            return React.createElement(tag, { ...domProps, ref }, children as React.ReactNode);
-        });
-
-    return {
-        motion: new Proxy({}, { get: (_t, prop: string) => createMotionMock(prop) }),
-        AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-        HTMLMotionProps: {},
-    };
-});
-
 const optimizeDataMock = vi.fn();
 const optimizeDataStreamMock = vi.fn();
 const suggestConfigMock = vi.fn();

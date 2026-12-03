@@ -19,11 +19,7 @@ export default defineConfig({
       "playwright-report/**",
       "test-results/**",
     ],
-    poolOptions: {
-      threads: {
-        singleThread: true,
-      },
-    },
+    fileParallelism: false,
   },
   resolve: {
     alias: {
