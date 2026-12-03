@@ -583,12 +583,7 @@ verification (as much of `make check` as applies) — a maintainer will triage.
 
 ## Elite Coders Winter of Code 2027
 
-This section applies to contributors participating in **Elite Coders Winter of Code 2027** (WoC 2027). ECSoC'26 is over — use this section going forward.
-
-### Finding issues
-
-- **Starter issues** are tagged [`woc-2027`](https://github.com/Adit-Jain-srm/NightmareNet/issues?q=is%3Aissue+is%3Aopen+label%3Awoc-2027). Prefer these when you are new to the codebase.
-- Difficulty is marked with **`L1`**, **`L2`**, and **`L3`**. Exact level definitions are still being finalized — treat them as a rough guide for now and start with `L1` if you are unfamiliar with the repo.
+This section applies to contributors participating in **Elite Coders Winter of Code 2027** (WoC 2027). Issues with label `woc-2027` are eligible towards your contributions in the event.
 
 ### Rules for WoC 2027 Participants
 
@@ -612,7 +607,7 @@ This section applies to contributors participating in **Elite Coders Winter of C
 
 ### How to Stand Out
 
-- Pick issues matching your skill level (start with `L1` / `woc-2027` if new to the codebase)
+- Pick issues matching your skill level (start with L1 difficulty issues if new to the codebase)
 - Read the source code around your change before implementing
 - Include tests for new functionality
 - Write PR descriptions that explain WHY, not just WHAT
