@@ -73,4 +73,6 @@ body:
     attributes:
       value: |
         ---
-        > **Important:** Please read CONTRIBUTING.md in full before requesting assignment. Assignment requests without a technical approach will not be considered. PRs demonstrating thorough research, benchmarks, or creative approaches beyond minimum criteria may earn bonus XP labels.
+        > **Important:** Please read CONTRIBUTING.md in full before requesting assignment. Assignment requests without a technical approach will not be considered.
+
+        > **WoC 2027 participants:** See [Elite Coders Winter of Code 2027](https://github.com/Adit-Jain-srm/NightmareNet/blob/main/CONTRIBUTING.md#elite-coders-winter-of-code-2027). Prefer starter issues tagged `woc-2027` (difficulty: `L1` / `L2` / `L3`).

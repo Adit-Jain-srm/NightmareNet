@@ -29,7 +29,7 @@ Thank you for helping improve NightmareNet. This project uses a **research-first
 9. [Documentation](#documentation)
 10. [API Versioning Policy](#api-versioning-policy)
 11. [PR checklist](#pr-checklist)
-12. [ECSoC'26 Contributors](#ecsoc26-contributors)
+12. [Elite Coders Winter of Code 2027](#elite-coders-winter-of-code-2027)
 13. [Where to ask for help](#where-to-ask-for-help)
 
 ---
@@ -581,22 +581,16 @@ verification (as much of `make check` as applies) — a maintainer will triage.
 
 ---
 
-## ECSoC'26 Contributors
+## Elite Coders Winter of Code 2027
 
-This section applies to contributors participating in the **ECSoC'26** open-source track.
+This section applies to contributors participating in **Elite Coders Winter of Code 2027** (WoC 2027). ECSoC'26 is over — use this section going forward.
 
-### Bonus XP Labels
+### Finding issues
 
-These are applied by maintainers at merge time based on quality. **Do not request them.** Focus on correct PR submission and code quality - bonuses follow naturally.
+- **Starter issues** are tagged [`woc-2027`](https://github.com/Adit-Jain-srm/NightmareNet/issues?q=is%3Aissue+is%3Aopen+label%3Awoc-2027). Prefer these when you are new to the codebase.
+- Difficulty is marked with **`L1`**, **`L2`**, and **`L3`**. Exact level definitions are still being finalized — treat them as a rough guide for now and start with `L1` if you are unfamiliar with the repo.
 
-| Label | Bonus | Criteria |
-|-------|-------|----------|
-| `good-pr` | +15 XP | Clean PR description, all checklist items checked, CI green, no revision rounds |
-| `good-issue` | +10 XP | Well-researched issue with file paths, code references, and clear acceptance criteria |
-| `good-ui` | +25 XP | Frontend changes with before/after screenshots, responsive design, accessibility |
-| `good-backend` | +50 XP | Backend changes demonstrating architectural understanding, proper error handling, tests |
-
-### Rules for ECSoC'26 Participants
+### Rules for WoC 2027 Participants
 
 1. **Maximum 3 concurrent assignments without an open PR.** Once you have an open PR on an issue, it no longer counts toward the limit. Finish and deliver before requesting more.
 
@@ -612,19 +606,18 @@ These are applied by maintainers at merge time based on quality. **Do not reques
 
 7. **Run CI locally before pushing.** `nightmarenet dev check` (or `make check`). PRs that fail CI on first push suggest you didn't test locally.
 
-
 8. **Disclose AI usage.** If you used AI tools (Copilot, ChatGPT, Claude, Cursor), state it in the PR description. We welcome AI-assisted contributions. We reject blindly pasted output.
 
 9. **Compete on quality, not timing.** See an assigned issue where you have a better approach? Comment with your detailed plan - which files, what enhancements, your timeline. We reassign based on the strongest approach, not who commented first. Don't let an existing assignment stop you from proposing a superior implementation.
 
-### How to Maximize Your Score
+### How to Stand Out
 
-- Pick issues matching your skill level (start with L1 if new to the codebase)
+- Pick issues matching your skill level (start with `L1` / `woc-2027` if new to the codebase)
 - Read the source code around your change before implementing
-- Include tests for new functionality (automatic `good-pr` signal)
+- Include tests for new functionality
 - Write PR descriptions that explain WHY, not just WHAT
 - Respond to review comments within 24 hours
-- Follow up merged PRs with related improvements (builds trust, gets `good-backend`)
+- Follow up merged PRs with related improvements
 
 ### Pro Tips (what separates great contributors from average ones)
 
@@ -634,7 +627,7 @@ These are applied by maintainers at merge time based on quality. **Do not reques
 
 3. **Complete ALL checklists before requesting review.** The PR template has Acceptance Criteria, Pre-submission Checklist, and Quality Checklist. Every box must be checked (or have an explicit explanation for why not). Reviewers will reject PRs with unchecked boxes without reading the code.
 
-4. **Ask questions when things are ambiguous.** If the issue description is unclear, a design choice has multiple valid approaches, or you're unsure about scope - comment on the issue and ask. This shows ownership and critical thinking. Contributors who ask smart questions earn bonus labels faster than those who guess wrong and waste review cycles.
+4. **Ask questions when things are ambiguous.** If the issue description is unclear, a design choice has multiple valid approaches, or you're unsure about scope - comment on the issue and ask. This shows ownership and critical thinking. Guessing wrong and burning review cycles helps no one.
 
 5. **Reference specific code in your approach.** When requesting assignment or discussing implementation, cite file paths and line numbers. "I'll modify `nightmarenet/training/phases.py:429-528` to add the distillation loss" is 10x better than "I'll implement the feature."
 
