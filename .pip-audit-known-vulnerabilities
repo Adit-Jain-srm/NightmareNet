@@ -4,3 +4,6 @@
 
 # ecdsa 0.19.2 via python-jose[cryptography] — transitive dep, no direct fix available.
 PYSEC-2026-1325
+
+# python-jose 3.5.0 — no newer release on PyPI yet; tracked for upgrade when fixed.
+PYSEC-2026-4298
