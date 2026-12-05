@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.1](https://github.com/Adit-Jain-srm/NightmareNet/compare/nightmarenet-v0.6.0...nightmarenet-v0.6.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **a11y:** resolve dashboard label-content-name-mismatch ([330a2e8](https://github.com/Adit-Jain-srm/NightmareNet/commit/330a2e80909231ed2f2fbed5c92bd5c898de75c4))
+* **ci:** install k6 before API load test ([94b5fc8](https://github.com/Adit-Jain-srm/NightmareNet/commit/94b5fc8b38447f25e2077f4663ae29b255a894bc))
+* **ci:** restore frontend tests — add vite, harden mocks, align UI assertions ([92342f0](https://github.com/Adit-Jain-srm/NightmareNet/commit/92342f0754c6b2f45d1466d01a7df2e9d70de3d2))
+* **ci:** restore main — OpenAPI drift, pip-audit, Py3.9 runner, Vercel build ([5a3a3d7](https://github.com/Adit-Jain-srm/NightmareNet/commit/5a3a3d7f4599b9f764758039c6a9384a9f9204ee))
+* **docs:** size DeepWiki badge to match other README badges ([e94fc70](https://github.com/Adit-Jain-srm/NightmareNet/commit/e94fc7080ea2f5f0b09ddd79943340fe7799b624))
+* **docs:** use working DeepWiki badge image URL ([d6e43a9](https://github.com/Adit-Jain-srm/NightmareNet/commit/d6e43a9804f0d2b6ddb97c41510ad25c582380ca))
+
+
+### Documentation
+
+* replace ECSoC'26 with Elite Coders Winter of Code 2027 ([2f3a81b](https://github.com/Adit-Jain-srm/NightmareNet/commit/2f3a81b8e0c90d6472bd74012445c56ce5363dcd))
+* scrub ECSoC mentions from changelog ([782505c](https://github.com/Adit-Jain-srm/NightmareNet/commit/782505ce2b9fa2119299f8d2c8c7c6b76c98e049))
+
 ## [0.6.0](https://github.com/Adit-Jain-srm/NightmareNet/compare/nightmarenet-v0.5.0...nightmarenet-v0.6.0) (2026-12-03)
 
 
