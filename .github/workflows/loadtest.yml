@@ -32,6 +32,10 @@ jobs:
           RATELIMIT_ENABLED=false uvicorn nightmarenet.api.app:app --host 127.0.0.1 --port 8000 &
           timeout 30s bash -c 'until curl -s http://127.0.0.1:8000/api/v1/health | grep -q "ok"; do sleep 1; done'
 
+      # run-k6-action does not install k6; without this step the job fails with spawn k6 ENOENT
+      - name: Setup k6
+        uses: grafana/setup-k6-action@v1
+
       - name: Run k6 Load Test
         uses: grafana/run-k6-action@v1
         with:
