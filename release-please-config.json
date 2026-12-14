@@ -9,6 +9,11 @@
         {
           "type": "generic",
           "path": "nightmarenet/__init__.py"
+        },
+        {
+          "type": "json",
+          "path": "docs/api/openapi.json",
+          "jsonpath": "$.info.version"
         }
       ]
     }

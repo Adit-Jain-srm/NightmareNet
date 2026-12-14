@@ -13,6 +13,7 @@ import argparse
 import json
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,22 @@ def dump_spec(spec: dict) -> str:
     return json.dumps(spec, indent=2, sort_keys=True) + "\n"
 
 
+def _parse_for_check(text: str) -> object:
+    """Release Please rewrites JSON escapes and numbers when bumping info.version."""
+
+    def number(token: str) -> tuple[Decimal]:
+        # Treat 1 and 1.0 alike, while keeping both distinct from JSON true.
+        return (Decimal(token),)
+
+    def unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate object key")
+        return obj
+
+    return json.loads(text, parse_int=number, parse_float=number, object_pairs_hook=unique_keys)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -99,7 +116,12 @@ def main() -> int:
             print("Run: python scripts/export_openapi.py", file=sys.stderr)
             return 1
         committed = args.output.read_text(encoding="utf-8")
-        if committed != text:
+        try:
+            matches = _parse_for_check(committed) == _parse_for_check(text)
+        except ValueError as exc:
+            print(f"Invalid OpenAPI JSON in {args.output}: {exc}", file=sys.stderr)
+            return 1
+        if not matches:
             import difflib
 
             diff = difflib.unified_diff(
