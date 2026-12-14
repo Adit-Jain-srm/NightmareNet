@@ -10,6 +10,7 @@ export interface ProgressProps {
   tone?: ProgressTone;
   size?: "xs" | "sm" | "md";
   showValue?: boolean;
+  valueText?: string;
   className?: string;
   label?: string;
   indeterminate?: boolean;
@@ -35,6 +36,7 @@ export function Progress({
   tone = "neural",
   size = "sm",
   showValue = false,
+  valueText,
   className = "",
   label,
   indeterminate = false,
@@ -46,12 +48,14 @@ export function Progress({
         <div className="mb-1 flex items-center justify-between text-[11px] tracking-wide">
           {label && <span className="text-slate-400">{label}</span>}
           {showValue && (
-            <span className="font-mono text-slate-300">{pct.toFixed(0)}%</span>
+            <span className="font-mono text-slate-300">{valueText ?? `${pct.toFixed(0)}%`}</span>
           )}
         </div>
       )}
       <div
         role="progressbar"
+        aria-label={label}
+        aria-valuetext={indeterminate ? undefined : valueText}
         aria-valuenow={indeterminate ? undefined : pct}
         aria-valuemin={0}
         aria-valuemax={100}

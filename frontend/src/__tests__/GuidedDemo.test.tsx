@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import GuidedDemo from "@/components/GuidedDemo";
 import { runDemo } from "@/lib/api";
@@ -79,7 +79,7 @@ describe("GuidedDemo Component", () => {
 
     // Verify CTAs
     expect(screen.getByRole("button", { name: /Try another example/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Open this text in the live dashboard/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open in dashboard" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Dream It/i })).toBeInTheDocument();
   });
 
@@ -133,6 +133,7 @@ describe("GuidedDemo Component", () => {
     // Verify Insight card renders
     expect(screen.getByText("What this means")).toBeInTheDocument();
     expect(screen.getByText(mockDemoResponse.insight)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue in dashboard" })).toBeInTheDocument();
   });
 
   it("resets to initial step when clicking 'Try Different Text' from the final screen", async () => {
@@ -156,7 +157,7 @@ describe("GuidedDemo Component", () => {
   it("handles dashboard handoff by writing to sessionStorage and redirecting", () => {
     render(<GuidedDemo />);
 
-    const dashboardBtn = screen.getByRole("button", { name: /Open this text in the live dashboard/i });
+    const dashboardBtn = screen.getByRole("button", { name: "Open in dashboard" });
     fireEvent.click(dashboardBtn);
 
     // Should write input text to sessionStorage

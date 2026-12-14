@@ -213,9 +213,8 @@ export default function GuidedDemo() {
                     onClick={handoffToDashboard}
                     disabled={!text.trim()}
                     className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-neural transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    aria-label="Open this text in the live dashboard"
                   >
-                    <ExternalLink className="w-3 h-3" /> Open in dashboard
+                    <ExternalLink aria-hidden="true" className="w-3 h-3" /> Open in dashboard
                   </button>
                 </div>
                 <button
@@ -379,9 +378,8 @@ export default function GuidedDemo() {
                   <button
                     onClick={handoffToDashboard}
                     className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-neural/30 bg-neural/[0.05] text-neural text-sm hover:bg-neural/[0.10] transition-colors cursor-pointer"
-                    aria-label="Continue with this text in the live dashboard"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink aria-hidden="true" className="w-3.5 h-3.5" />
                     Continue in dashboard
                   </button>
                   <button

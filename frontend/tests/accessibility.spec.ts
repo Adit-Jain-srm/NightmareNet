@@ -6,42 +6,37 @@ const routes = [
   { name: "dashboard", path: "/dashboard" },
 ];
 
-for (const route of routes) {
-  test(`${route.name} has no automatically detectable WCAG A/AA violations`, async ({
-    page,
-  }) => {
-    await page.goto(route.path, {
-  waitUntil: "domcontentloaded",
-});
+for (const { name, path } of routes) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`${name} has no automatically detectable WCAG A/AA violations (${colorScheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("main")).toBeVisible();
+      await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${colorScheme}\\b`), {
+        timeout: 15_000,
+      });
 
-await page.locator("main").waitFor({
-  state: "visible",
-});
-await page.waitForTimeout(500);
+      // Wait for the last entrance on each route so axe measures settled text contrast.
+      const lastEntrance = path === "/"
+        ? page.locator("#hero .animate-smooth-bounce")
+        : page.locator("main section").filter({
+            has: page.getByRole("heading", { name: "Audit Trail" }),
+          });
+      await expect(lastEntrance).toHaveCSS("opacity", "1", { timeout: 15_000 });
 
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .analyze();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
 
-    if (results.violations.length > 0) {
-  console.error(
-    JSON.stringify(
-      results.violations.map((violation) => ({
-        id: violation.id,
-        impact: violation.impact,
-        help: violation.help,
-        nodes: violation.nodes.map((node) => ({
-          target: node.target,
-          html: node.html,
-          failureSummary: node.failureSummary,
-        })),
-      })),
-      null,
-      2,
-    ),
-  );
-}
-
-expect(results.violations).toEqual([]);
-  });
+      const violations = results.violations.map(({ id, impact, help, nodes }) => ({
+        id,
+        impact,
+        help,
+        nodes: nodes.map(({ target, html, failureSummary }) => ({ target, html, failureSummary })),
+      }));
+      expect(violations).toEqual([]);
+    });
+  }
 }

@@ -191,6 +191,34 @@ body {
   color: #0f172a !important;
 }
 
+/* Keep text and its surface in the same theme, including translucent cards. */
+.light .glass-card,
+.light .glass-navbar,
+.light .dashboard-panel {
+  background-color: rgb(255 255 255 / 92%);
+  border-color: #e2e8f0;
+}
+
+.light :where(
+  #hero, #demo, .glass-card, .glass-navbar, .dashboard-panel,
+  footer, aside, header, [role="dialog"]
+) {
+  color: var(--color-text);
+  --color-slate-100: var(--color-text);
+  --color-slate-200: var(--color-text);
+  --color-slate-300: var(--color-text-dim);
+  --color-slate-400: var(--color-muted);
+  --color-success: #065f46;
+  --color-emerald-300: var(--color-success);
+  --color-dream: #4338ca;
+  --color-dream-soft: var(--color-dream);
+  --color-nightmare: #b91c1c;
+  --color-nightmare-soft: var(--color-nightmare);
+  --color-neural: #155e75;
+  --color-warning: #92400e;
+  --color-amber-300: var(--color-warning);
+}
+
 .light .bg-void,
 .light .bg-void\/80,
 .light .bg-void\/85,

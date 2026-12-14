@@ -40,6 +40,9 @@ describe("CommandCenter dashboard component", () => {
     expect(screen.getByText("72%")).toBeInTheDocument();
     expect(screen.getByText("3.1GB / 4.0GB")).toBeInTheDocument();
     expect(screen.getByText("34%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /GPU · RTX/ })).toHaveAttribute("aria-valuenow", "72");
+    expect(screen.getByRole("progressbar", { name: /VRAM/ })).toHaveAttribute("aria-valuetext", "3.1GB / 4.0GB");
+    expect(screen.getByRole("progressbar", { name: "CPU" })).toHaveAttribute("aria-valuenow", "34");
   });
 
   it("renders the loading skeleton state when the loading prop is true", () => {

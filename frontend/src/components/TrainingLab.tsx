@@ -129,10 +129,9 @@ export default function TrainingLab() {
               type="button"
               key={p.label}
               onClick={() => { setConfig(p.values); setResult(null); }}
-              aria-label={`Apply ${p.label} preset: ${p.desc}`}
               className={`glass-card px-4 py-2.5 flex flex-col items-start cursor-pointer hover:border-${p.color}/20 transition-colors`}
             >
-              <span className={`text-xs font-semibold text-${p.color}`}>{p.label}</span>
+              <span className={`text-xs font-semibold text-${p.color}`}>{p.label}</span>{" "}
               <span className="text-[10px] text-slate-400">{p.desc}</span>
             </button>
           ))}

@@ -275,7 +275,6 @@ export default function Playground() {
                   type="button"
                   onClick={handoffToDashboard}
                   className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-neural transition-colors cursor-pointer"
-                  aria-label="Continue with this text in the live dashboard"
                 >
                   <ExternalLink aria-hidden="true" className="w-3 h-3" /> Open in dashboard
                 </button>

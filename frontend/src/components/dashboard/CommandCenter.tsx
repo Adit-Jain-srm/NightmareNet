@@ -203,27 +203,16 @@ export function CommandCenter({ loading = false }: CommandCenterProps = {}) {
               </span>
             </div>
             <div className="space-y-2.5">
-              <div>
-                <div className="mb-1 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">GPU · RTX 3050 Ti</span>
-                  <span className="font-mono text-slate-300">72%</span>
-                </div>
-                <Progress value={72} tone="neural" size="xs" />
-              </div>
-              <div>
-                <div className="mb-1 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">VRAM · 4GB</span>
-                  <span className="font-mono text-slate-300">3.1GB / 4.0GB</span>
-                </div>
-                <Progress value={77} tone="warning" size="xs" />
-              </div>
-              <div>
-                <div className="mb-1 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">CPU</span>
-                  <span className="font-mono text-slate-300">34%</span>
-                </div>
-                <Progress value={34} tone="success" size="xs" />
-              </div>
+              <Progress label="GPU · RTX 3050 Ti" value={72} tone="neural" size="xs" showValue />
+              <Progress
+                label="VRAM · 4GB"
+                value={77}
+                valueText="3.1GB / 4.0GB"
+                tone="warning"
+                size="xs"
+                showValue
+              />
+              <Progress label="CPU" value={34} tone="success" size="xs" showValue />
             </div>
           </div>
         </div>

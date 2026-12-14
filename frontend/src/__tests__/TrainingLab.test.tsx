@@ -27,9 +27,13 @@ describe("TrainingLab Component", () => {
       screen.getByText(/Configure training hyperparameters and preview the full phase schedule/i)
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: /apply quick start preset/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /apply deep training preset/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /apply production preset/i })).toBeInTheDocument();
+    for (const name of [
+      "Quick Start 3 cycles, balanced settings",
+      "Deep Training 5 cycles, stronger distortions",
+      "Production 10 cycles, maximum robustness",
+    ]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
 
     expect(screen.getByLabelText("Training Cycles")).toBeInTheDocument();
     expect(screen.getByLabelText("Wake Epochs")).toBeInTheDocument();
@@ -47,7 +51,7 @@ describe("TrainingLab Component", () => {
   it("applies preset configuration values when preset button is clicked", () => {
     render(<TrainingLab />);
 
-    const deepPresetBtn = screen.getByRole("button", { name: /apply deep training preset/i });
+    const deepPresetBtn = screen.getByRole("button", { name: /^Deep Training / });
     fireEvent.click(deepPresetBtn);
 
     const cyclesSlider = screen.getByLabelText("Training Cycles");
