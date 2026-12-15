@@ -119,6 +119,44 @@ After those points, additional cycles buy little robustness relative to cost.
 
 These align with the existing keys in `configs/default.yaml` while giving evidence for when to stop.
 
+### Example: use convergence stopping in a Pipeline run
+
+Merge these settings into the `training` section of your normal pipeline config.
+Use an 8-cycle ceiling for a DistilBERT-class run, or change it to 12 for a
+smaller or slower-saturating model:
+
+```yaml
+training:
+  num_cycles: 8  # Use 12 for a smaller or slower-saturating model.
+  auto_terminate: true
+  convergence_threshold: 0.005
+  convergence_patience: 2
+```
+
+Run that config through the pipeline CLI:
+
+```bash
+nightmarenet train --config configs/my-convergence-run.yaml
+```
+
+The Pipeline's `TrainPhase` in
+[`nightmarenet/phases/train.py`](../../nightmarenet/phases/train.py) reads
+`training.auto_terminate` at each cycle end. When enabled, it compares
+successive quick robustness scores and requests training stop after the score
+delta stays below `convergence_threshold` for `convergence_patience` consecutive
+checks. `training.num_cycles` remains the upper limit, so training can finish
+earlier when it converges.
+
+The checked-in [`convergence-study.yaml`](../../configs/examples/convergence-study.yaml)
+is intentionally different: it keeps `num_cycles: 20` and disables early
+termination because the study measures the full 20-cycle curve. The separate
+`scripts/convergence_analysis.py --run` loop uses that cycle count directly to
+collect measurements; it does not use `TrainPhase` auto-termination.
+Likewise, [`scripts/train.py`](../../scripts/train.py) invokes
+`Trainer.train()` directly, bypassing the Pipeline's `TrainPhase`; setting
+`auto_terminate` in a config used with that script will not enable this
+Pipeline stopping behavior.
+
 ---
 
 ## Files
