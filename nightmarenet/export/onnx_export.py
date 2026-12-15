@@ -12,6 +12,12 @@ logger = logging.getLogger(__name__)
 
 
 def check_dependencies() -> None:
+    """Check that the optional ONNX export packages are installed.
+
+    Raises:
+        ImportError: If either ``onnx`` or ``onnxruntime`` is unavailable. The
+            error includes the install command and names each missing package.
+    """
     missing = []
 
     if find_spec("onnx") is None:
@@ -31,7 +37,41 @@ def check_dependencies() -> None:
 def export_to_onnx(
     model: torch.nn.Module, output_path: str, dummy_input: dict, opset: int = 14
 ) -> None:
-    """Export a PyTorch model to ONNX format."""
+    """Export and validate a PyTorch model as an ONNX file.
+
+    The sample inputs are passed to the model as positional arguments in the
+    insertion order of ``dummy_input``. Its keys become ONNX input names. The
+    exporter marks batch and sequence dimensions as dynamic for each input and
+    the output, and unwraps dictionary, tuple, or object outputs to their main
+    tensor.
+
+    Args:
+        model: PyTorch module to export. It is switched to evaluation mode; its
+            original training mode is not restored.
+        output_path: Destination file path. Parent directories are created if
+            needed, and the ONNX file is written there.
+        dummy_input: Mapping of input names to sample PyTorch tensors.
+            Values should be CPU/GPU-compatible tensors accepted by ``model``;
+            values are passed positionally in mapping order.
+        opset: ONNX operator-set version passed to PyTorch's exporter.
+
+    Returns:
+        None. Writes the ONNX model to ``output_path`` after validation.
+
+    Raises:
+        ImportError: If ``onnx`` or ``onnxruntime`` is not installed.
+        RuntimeError: If ONNX export fails, ONNX checker validation fails, or
+            ONNX Runtime output differs from the PyTorch output by at least
+            ``1e-5``. Errors raised while creating/running the ONNX Runtime
+            session or preparing its inputs may also propagate directly. Input
+            mappings are not explicitly validated; invalid or unsupported
+            inputs fail during export and are reported as export errors.
+
+    Side Effects:
+        Creates parent directories, writes ``output_path``, validates the
+        resulting model with the ONNX checker and ONNX Runtime, and switches
+        ``model`` to evaluation mode.
+    """
     check_dependencies()
 
     import numpy as np

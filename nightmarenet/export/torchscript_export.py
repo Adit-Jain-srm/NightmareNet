@@ -12,7 +12,37 @@ logger = logging.getLogger(__name__)
 
 
 def export_to_torchscript(model: torch.nn.Module, output_path: str, dummy_input: dict) -> None:
-    """Export a PyTorch model to TorchScript format using tracing."""
+    """Trace, save, and validate a PyTorch model as a TorchScript file.
+
+    Sample inputs are taken from ``dummy_input`` in insertion order. When the
+    number of traced arguments matches the number of mapping keys, the wrapper
+    first calls ``model`` with those keys as keyword arguments, then falls back
+    to positional arguments if that call raises. The traced model unwraps
+    dictionary, tuple, or object outputs to their main tensor.
+
+    Args:
+        model: PyTorch module to trace. It is switched to evaluation mode; its
+            original training mode is not restored.
+        output_path: Destination file path. Parent directories are created if
+            needed, and the traced model is written there.
+        dummy_input: Mapping of input names to sample PyTorch tensors accepted
+            by ``model``. Values are passed in mapping order.
+
+    Returns:
+        None. Writes the traced model to ``output_path`` after validation.
+
+    Raises:
+        RuntimeError: If tracing or saving fails, or if the reloaded traced
+            model's output differs from the PyTorch output by at least ``1e-5``.
+            Errors while loading the saved file or converting/comparing outputs
+            may also propagate directly. Inputs are not explicitly validated;
+            invalid or unsupported inputs fail during tracing and are wrapped
+            as export errors.
+
+    Side Effects:
+        Creates parent directories, writes ``output_path``, reloads and runs the
+        saved model for validation, and switches ``model`` to evaluation mode.
+    """
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
     model.eval()
