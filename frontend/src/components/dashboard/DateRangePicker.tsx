@@ -73,7 +73,7 @@ export function DateRangePicker({ value, onChange, className = "" }: DateRangePi
         ].join(" ")}
       >
         {PRESETS.map((p) => (
-          <option key={p.value} value={p.value} className="bg-abyss text-slate-200 dark:bg-abyss dark:text-slate-200">
+          <option key={p.value} value={p.value} className="bg-abyss text-slate-200">
             {p.label}
           </option>
         ))}
