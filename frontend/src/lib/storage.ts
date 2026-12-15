@@ -11,6 +11,7 @@ export interface SidebarPrefsV1 {
 export type SidebarPrefs = SidebarPrefsV1;
 
 const SIDEBAR_PREFS_KEY = "nightmare_sidebar_prefs";
+const KEYBOARD_HELP_HINT_KEY = "nightmare_keyboard_help_hint_dismissed";
 const CURRENT_VERSION = 1;
 
 function defaultSidebarPrefs(): SidebarPrefs {
@@ -72,4 +73,24 @@ export function saveSidebarPrefs(prefs: SidebarPrefs): void {
 export function clearSidebarPrefs(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(SIDEBAR_PREFS_KEY);
+}
+
+export function isKeyboardHelpHintDismissed(): boolean {
+  if (typeof window === "undefined") return false;
+
+  try {
+    return localStorage.getItem(KEYBOARD_HELP_HINT_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function dismissKeyboardHelpHint(): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    localStorage.setItem(KEYBOARD_HELP_HINT_KEY, "true");
+  } catch {
+    // Storage can be unavailable in privacy-restricted or sandboxed browsers.
+  }
 }
