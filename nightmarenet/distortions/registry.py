@@ -50,8 +50,14 @@ logger = logging.getLogger(__name__)
 class DistortionRegistry:
     """Plugin registry for distortion engines.
 
-    Supports registration of custom distortion functions that follow
-    the signature: (text: str, strength: float, seed: Optional[int]) -> str
+    Engines are identified by name and stored with optional metadata. Built-ins,
+    valid installed entry-point plugins, and explicitly registered custom
+    engines are available through the same interface. Names returned by
+    :attr:`engine_names` and listing methods are sorted alphabetically.
+
+    Registered callables should accept ``(text, strength, seed)`` and return a
+    string. :meth:`apply` can also forward extra keyword arguments supported by
+    the callable.
     """
 
     def __init__(self) -> None:
@@ -142,14 +148,36 @@ class DistortionRegistry:
         fn: DistortionFn,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """Register a distortion engine."""
+        """Register or replace a named text distortion engine.
+
+        Args:
+            name: Name used to look up the engine. Registering an existing name
+                replaces its callable and metadata.
+            fn: Callable with the expected ``(text, strength, seed) -> str``
+                interface.
+            metadata: Optional descriptive fields stored with the engine.
+                Missing or empty metadata is stored as an empty mapping.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError: If ``fn`` is not callable.
+        """
         if not callable(fn):
             raise TypeError(f"Distortion function must be callable, got {type(fn)}")
         self._engines[name] = fn
         self._metadata[name] = metadata or {}
 
     def unregister(self, name: str) -> None:
-        """Remove a registered distortion engine."""
+        """Remove a text engine and its metadata if it is registered.
+
+        Args:
+            name: Engine name to remove.
+
+        Returns:
+            None. Missing names are ignored.
+        """
         self._engines.pop(name, None)
         self._metadata.pop(name, None)
 
@@ -163,8 +191,31 @@ class DistortionRegistry:
     ) -> str:
         """Apply a named distortion to text.
 
-        Extra keyword arguments (e.g. ``language``, ``keyboard_layout``) are
-        forwarded when the registered function accepts them.
+        Extra keyword arguments (such as ``language`` or ``keyboard_layout``)
+        are filtered to parameters present in the registered callable's
+        signature before forwarding. The callable itself determines whether the
+        supplied text, strength, seed, and accepted extra values are valid.
+
+        Args:
+            name: Registered engine name.
+            text: Input text passed as the first positional argument.
+            strength: Distortion intensity, passed as the second positional
+                argument. Defaults to ``0.3``.
+            seed: Optional random seed, passed as the third positional
+                argument. Defaults to ``None``.
+            **kwargs: Optional engine-specific keyword arguments. Only keys
+                named in the callable signature are forwarded.
+
+        Returns:
+            The string returned by the registered engine.
+
+        Raises:
+            KeyError: If ``name`` is not registered. The message lists the
+                available engine names.
+            ValueError: If keyword arguments are supplied but the callable's
+                signature cannot be inspected.
+            TypeError: If invocation fails due to incompatible arguments.
+                Exceptions raised by the engine propagate to the caller.
         """
         if name not in self._engines:
             available = ", ".join(sorted(self._engines.keys()))
@@ -178,13 +229,25 @@ class DistortionRegistry:
         return fn(text, strength, seed)
 
     def list_engines(self) -> List[Dict[str, Any]]:
-        """List all registered distortion engines with metadata."""
+        """Return registered text engines with metadata in name order.
+
+        Returns:
+            A list of mappings, each containing ``name`` and the engine's
+            metadata. The list is sorted alphabetically by name.
+        """
         return [
             {"name": name, **self._metadata.get(name, {})} for name in sorted(self._engines.keys())
         ]
 
     def list_engines_by_source(self) -> Dict[str, List[Dict[str, Any]]]:
-        """List engines grouped by source (builtin, plugin, custom)."""
+        """Return registered engines grouped by their metadata source.
+
+        Returns:
+            A mapping initialized with ``builtin``, ``plugin``, and ``custom``
+            lists. Each list contains name-sorted engine mappings. Engines with
+            no source metadata are grouped under ``custom``; other source keys
+            are added as needed.
+        """
         result: Dict[str, List[Dict[str, Any]]] = {"builtin": [], "plugin": [], "custom": []}
         for name in sorted(self._engines.keys()):
             source = self._metadata.get(name, {}).get("source", "custom")
@@ -192,7 +255,14 @@ class DistortionRegistry:
         return result
 
     def get_engine_metadata(self, name: str) -> Dict[str, Any]:
-        """Get metadata for a specific engine."""
+        """Return metadata for a text engine.
+
+        Args:
+            name: Engine name.
+
+        Returns:
+            Its metadata mapping, or an empty mapping if the name is unknown.
+        """
         return self._metadata.get(name, {})
 
     def register_decorator(
@@ -202,6 +272,19 @@ class DistortionRegistry:
         description: str = "",
     ):
         """Decorator for registering distortion functions.
+
+        Args:
+            name: Name under which to register the decorated callable.
+            phase: Phase label stored in the engine metadata. Defaults to
+                ``"custom"``.
+            description: Human-readable description stored in metadata.
+
+        Returns:
+            A decorator that registers and returns the original callable.
+
+        Raises:
+            TypeError: When the decorated value is not callable, as raised by
+                :meth:`register`.
 
         Usage:
             @registry.register_decorator(
@@ -227,6 +310,7 @@ class DistortionRegistry:
 
     @property
     def engine_names(self) -> List[str]:
+        """Return all registered text engine names in alphabetical order."""
         return sorted(self._engines.keys())
 
     def __contains__(self, name: str) -> bool:
@@ -250,8 +334,14 @@ def get_registry() -> DistortionRegistry:
 class VisionDistortionRegistry:
     """Plugin registry for vision distortion engines.
 
-    Supports registration of custom distortion functions that follow
-    the signature: (image: torch.Tensor, strength: float, seed: Optional[int]) -> torch.Tensor
+    Engines are identified by name and stored with optional metadata. Built-ins,
+    valid installed vision entry-point plugins, and explicitly registered
+    custom engines share this interface. Names returned by :attr:`engine_names`
+    and listing methods are sorted alphabetically.
+
+    Registered callables should accept ``(image, strength, seed)`` and return a
+    tensor. Unlike the text registry, vision :meth:`apply` does not accept
+    engine-specific keyword arguments.
     """
 
     def __init__(self) -> None:
@@ -346,14 +436,36 @@ class VisionDistortionRegistry:
         fn: VisionDistortionFn,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """Register a vision distortion engine."""
+        """Register or replace a named vision distortion engine.
+
+        Args:
+            name: Name used to look up the engine. Registering an existing name
+                replaces its callable and metadata.
+            fn: Callable with the expected ``(image, strength, seed) -> tensor``
+                interface.
+            metadata: Optional descriptive fields stored with the engine.
+                Missing or empty metadata is stored as an empty mapping.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError: If ``fn`` is not callable.
+        """
         if not callable(fn):
             raise TypeError(f"Distortion function must be callable, got {type(fn)}")
         self._engines[name] = fn
         self._metadata[name] = metadata or {}
 
     def unregister(self, name: str) -> None:
-        """Remove a registered vision distortion engine."""
+        """Remove a vision engine and its metadata if it is registered.
+
+        Args:
+            name: Engine name to remove.
+
+        Returns:
+            None. Missing names are ignored.
+        """
         self._engines.pop(name, None)
         self._metadata.pop(name, None)
 
@@ -364,20 +476,50 @@ class VisionDistortionRegistry:
         strength: float = 0.3,
         seed: Optional[int] = None,
     ) -> torch.Tensor:
-        """Apply a named vision distortion to an image tensor."""
+        """Apply a named vision distortion to an image tensor.
+
+        Args:
+            name: Registered vision engine name.
+            image: Input image tensor passed as the first positional argument.
+            strength: Distortion intensity, passed as the second positional
+                argument. Defaults to ``0.3``.
+            seed: Optional random seed, passed as the third positional
+                argument. Defaults to ``None``.
+
+        Returns:
+            The tensor returned by the registered engine.
+
+        Raises:
+            KeyError: If ``name`` is not registered. The message lists the
+                available vision engine names.
+            Exception: Any exception raised by the registered engine
+                propagates to the caller.
+        """
         if name not in self._engines:
             available = ", ".join(sorted(self._engines.keys()))
             raise KeyError(f"Unknown vision distortion '{name}'. Available: {available}")
         return self._engines[name](image, strength, seed)
 
     def list_engines(self) -> List[Dict[str, Any]]:
-        """List all registered vision distortion engines with metadata."""
+        """Return registered vision engines with metadata in name order.
+
+        Returns:
+            A list of mappings, each containing ``name`` and the engine's
+            metadata. The list is sorted alphabetically by name.
+        """
         return [
             {"name": name, **self._metadata.get(name, {})} for name in sorted(self._engines.keys())
         ]
 
     def list_engines_by_source(self) -> Dict[str, List[Dict[str, Any]]]:
-        """List engines grouped by source (builtin, plugin, custom)."""
+        """Return registered engines grouped by their metadata source.
+
+        Returns:
+            A mapping initialized with ``builtin``, ``plugin``, and ``custom``
+            lists. Each list contains name-sorted engine mappings. Engines with
+            no source metadata are grouped under ``custom``; other source keys
+            are added as needed.
+        """
         result: Dict[str, List[Dict[str, Any]]] = {"builtin": [], "plugin": [], "custom": []}
         for name in sorted(self._engines.keys()):
             source = self._metadata.get(name, {}).get("source", "custom")
@@ -385,7 +527,14 @@ class VisionDistortionRegistry:
         return result
 
     def get_engine_metadata(self, name: str) -> Dict[str, Any]:
-        """Get metadata for a specific engine."""
+        """Return metadata for a vision engine.
+
+        Args:
+            name: Engine name.
+
+        Returns:
+            Its metadata mapping, or an empty mapping if the name is unknown.
+        """
         return self._metadata.get(name, {})
 
     def register_decorator(
@@ -394,7 +543,21 @@ class VisionDistortionRegistry:
         phase: str = "custom",
         description: str = "",
     ):
-        """Decorator for registering vision distortion functions."""
+        """Decorator for registering vision distortion functions.
+
+        Args:
+            name: Name under which to register the decorated callable.
+            phase: Phase label stored in engine metadata. Defaults to
+                ``"custom"``.
+            description: Human-readable description stored in metadata.
+
+        Returns:
+            A decorator that registers and returns the original callable.
+
+        Raises:
+            TypeError: When the decorated value is not callable, as raised by
+                :meth:`register`.
+        """
 
         def decorator(fn: VisionDistortionFn) -> VisionDistortionFn:
             self.register(
@@ -412,6 +575,7 @@ class VisionDistortionRegistry:
 
     @property
     def engine_names(self) -> List[str]:
+        """Return all registered vision engine names in alphabetical order."""
         return sorted(self._engines.keys())
 
     def __contains__(self, name: str) -> bool:
