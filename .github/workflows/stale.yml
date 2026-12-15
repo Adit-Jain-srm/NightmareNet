@@ -1,33 +1,42 @@
-name: Stale Issues
+name: Inactivity reminders
 
 on:
   schedule:
-    - cron: "0 6 * * 1"  # Every Monday at 6 AM UTC
+    - cron: "17 6 * * *"
   workflow_dispatch:
+    inputs:
+      apply:
+        description: Post reminders and update stale labels (leave off to preview)
+        type: boolean
+        default: false
 
 permissions:
+  contents: read
   issues: write
   pull-requests: write
 
+concurrency:
+  group: inactivity-reminders
+  cancel-in-progress: false
+
 jobs:
-  stale:
+  reminders:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          stale-issue-message: >
-            This issue has been automatically marked as stale because it hasn't had
-            activity in 30 days. It will be closed in 7 days if no further activity occurs.
-            If this is still relevant, please comment or update the issue.
-          stale-pr-message: >
-            This PR has been automatically marked as stale because it hasn't had
-            activity in 21 days. It will be closed in 7 days if no further activity occurs.
-            Please rebase and address any review comments to keep it open.
-          days-before-stale: 30
-          days-before-close: 7
-          days-before-pr-stale: 21
-          days-before-pr-close: 7
-          stale-issue-label: "stale"
-          stale-pr-label: "stale"
-          exempt-issue-labels: "pinned,security,critical"
-          exempt-pr-labels: "pinned,wip"
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Test reminder rules
+        run: node --test .github/scripts/inactivity.test.cjs
+
+      - name: Check assigned issues and PRs awaiting changes
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        with:
+          script: |
+            const { run } = require('./.github/scripts/inactivity.cjs');
+            await run(github, context.repo, process.env.APPLY === 'true');

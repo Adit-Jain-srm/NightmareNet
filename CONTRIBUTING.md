@@ -110,10 +110,23 @@ We encourage contributors to focus on delivering quality over quantity. As a gen
 - **Returning contributors:** Take on more as you're comfortable, but avoid having multiple stale assignments
 - **The real rule:** If your existing assignments have no open PRs or progress updates, new requests may be deprioritized in favor of contributors who are actively delivering
 
+### Inactivity reminders
+
+We check assigned issues and open PRs with a current **Changes requested** review
+daily. Unassigned issues and PRs waiting for a reviewer do not get reminders.
+
+- After 7 days without activity, the bot asks the assignees or PR author for an update.
+- If the next 7 days after the reminder also pass without activity, the bot adds the `stale` label.
+- A reply, a progress update or a new commit resets the clock. The next daily check removes an automatic `stale` label when activity resumes or the item no longer qualifies.
+
+The bot never closes issues or PRs and never removes assignees. If you're blocked,
+leave a comment explaining what you need.
+
 ### Unassignment
 
-You will be unassigned if:
-- 7 days pass with no PR and no progress update comment
+Maintainers may review your assignment in the following situations.
+
+- The issue is marked `stale` and you haven't shared a progress update or PR
 - You request assignment on a new issue while your current one has no activity
 - Your approach comment shows you haven't read the existing codebase (e.g., proposing to add something that already exists)
 
@@ -595,7 +608,7 @@ This section applies to contributors participating in **Elite Coders Winter of C
 
 4. **Approach comment required.** Before requesting assignment, post a comment explaining your planned approach (which files, what changes, estimated timeline). "Assign me" without context will be ignored.
 
-5. **7-day activity window.** If assigned with no PR and no progress update comment within 7 days, you will be unassigned without warning.
+5. **Keep your work active.** After 7 quiet days, expect a [reminder](#inactivity-reminders). Another 7 days without activity adds the `stale` label. You can reply with a progress update or ask for help.
 
 6. **One PR per issue.** Don't bundle unrelated fixes. If you find something else while working, open a separate issue for it.
 
