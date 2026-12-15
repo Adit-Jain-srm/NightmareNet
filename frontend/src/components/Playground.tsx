@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Zap, Moon, Skull, Loader2, Sparkles, RotateCcw, ArrowRight, ExternalLink } from "lucide-react";
+import { landingSectionEntrance } from "@/lib/motion";
 import { generateDream, generateNightmare, type DistortionResponse } from "@/lib/api";
 import { HANDOFF_DEMO_TEXT_KEY } from "@/lib/handoff";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
@@ -70,9 +71,7 @@ export default function Playground() {
       />
       <div className="max-w-4xl mx-auto">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
+          {...landingSectionEntrance}
           transition={{ duration: 0.6 }}
           className="text-center mb-14"
         >

@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { Sun, Moon, Skull, Minimize2, ArrowRight, RefreshCw } from "lucide-react";
+import { landingSectionEntrance } from "@/lib/motion";
 
 const phases = [
   { key: "wake", icon: Sun, label: "Wake", color: "success", description: "Train on clean data to establish baseline competence and anchor model weights." },
@@ -21,9 +22,7 @@ export default function Architecture() {
     <section id="architecture" className="relative py-28 px-6">
       <div className="max-w-5xl mx-auto">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
+          {...landingSectionEntrance}
           transition={{ duration: 0.6 }}
           className="text-center mb-16"
         >
