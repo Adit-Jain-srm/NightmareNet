@@ -30,10 +30,14 @@ from nightmarenet.training.scheduler import (
 from nightmarenet.training.scheduler import (
     create_scheduler_from_config as create_scheduler_from_config,
 )
-from nightmarenet.training.trainer import Trainer as Trainer
+from nightmarenet.training.trainer import (
+    Trainer as Trainer,
+    _tokenize_dataset as _tokenize_dataset,
+)
 
 __all__ = [
     "Trainer",
+    "_tokenize_dataset",
     "CyclicScheduler",
     "AdaptiveScheduler",
     "create_scheduler_from_config",
