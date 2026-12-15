@@ -4,11 +4,15 @@ const STALE = "stale";
 // Re-read candidates just before acting. A past changes-requested review may
 // have been dismissed or superseded, even if it is still in the review history.
 const QUERY = `
-  query Inactivity($id: ID!) {
+  query Inactivity($id: ID!, $after: String) {
     node(id: $id) {
       __typename
       ... on Issue {
         assignees(first: 10) { nodes { login } }
+        linkedPRs: closedByPullRequestsReferences(first: 100, after: $after, includeClosedPrs: false) {
+          nodes { state }
+          pageInfo { hasNextPage endCursor }
+        }
         comments(last: 1) { nodes { ...Reminder } }
       }
       ... on PullRequest {
@@ -35,10 +39,26 @@ function isStale(labels) {
   return labels.some(label => label.name.toLowerCase() === STALE);
 }
 
+function hasOpenPR(issue) {
+  // GitHub can return merged links even with includeClosedPrs disabled.
+  return issue.linkedPRs.nodes.some(pr => pr.state === "OPEN");
+}
+
+async function readCandidate(github, id) {
+  let after = null;
+  while (true) {
+    const { node } = await github.graphql(QUERY, { id, after });
+    if (!node || node.closed || node.__typename !== "Issue") return node;
+    // A negative result is conclusive only after the last page.
+    if (hasOpenPR(node) || !node.linkedPRs.pageInfo.hasNextPage) return node;
+    after = node.linkedPRs.pageInfo.endCursor;
+  }
+}
+
 function reminder(item) {
   if (item.__typename === "Issue") {
     const logins = item.assignees.nodes.map(user => user.login).sort();
-    if (!logins.length) return null;
+    if (!logins.length || hasOpenPR(item)) return null;
     const people = logins.map(login => `@${login}`).join(" ");
     return {
       marker: `<!-- nightmarenet-inactivity:issue:${logins.join(",")} -->`,
@@ -104,7 +124,7 @@ async function run(github, repo, apply = false, now = Date.now()) {
       if (now - Date.parse(entry.updated_at) < WEEK) continue;
     }
 
-    const { node } = await github.graphql(QUERY, { id: entry.node_id });
+    const node = await readCandidate(github, entry.node_id);
     if (!node || node.closed) continue;
     const target = { ...repo, issue_number: entry.number };
     let lastStaleEvent;

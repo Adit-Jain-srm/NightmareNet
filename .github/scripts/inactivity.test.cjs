@@ -9,6 +9,7 @@ const issue = {
   url: "https://example.org/issues/1",
   updatedAt: date(0),
   assignees: { nodes: [{ login: "ada" }, { login: "lin" }] },
+  linkedPRs: { nodes: [], pageInfo: { hasNextPage: false } },
   comments: { nodes: [] },
   labels: { nodes: [] },
 };
@@ -35,7 +36,7 @@ function warned(item, at = 7, author = bot) {
   return { ...item, updatedAt: date(at), comments: { nodes: [comment] } };
 }
 
-test("only assigned issues and PRs currently awaiting changes are eligible", () => {
+test("only assigned issues without open PRs and PRs awaiting changes are eligible", () => {
   assert.equal(plan({ ...issue, assignees: { nodes: [] } }, null, day(30)), null);
   for (const reviewDecision of [null, "APPROVED", "REVIEW_REQUIRED"]) {
     assert.equal(plan({ ...pr, reviewDecision }, null, day(30)), null);
@@ -43,6 +44,47 @@ test("only assigned issues and PRs currently awaiting changes are eligible", () 
   assert.equal(plan({ ...pr, reviews: { nodes: [{ submittedAt: date(29) }] } }, null, day(30)), null);
   assert.match(plan(issue, null, day(7)).body, /@ada @lin/);
   assert.match(plan(pr, null, day(7)).body, /@sam/);
+});
+
+test("any open linked PR suppresses issue warnings and stale labels", () => {
+  const linkedPRs = {
+    nodes: [{ state: "MERGED" }, { state: "CLOSED" }, { state: "OPEN", isDraft: true }],
+    pageInfo: { hasNextPage: false },
+  };
+  assert.equal(plan({ ...issue, linkedPRs }, null, day(7)), null);
+  const linkedAfterWarning = { ...warned(issue), linkedPRs };
+  assert.equal(plan(linkedAfterWarning, null, day(14)), null);
+  const labeled = { ...linkedAfterWarning, labels: stale, updatedAt: date(14) };
+  assert.equal(plan(labeled, labelEvent, day(15)).action, "remove");
+  assert.equal(plan(labeled, { actor: { login: "maintainer" } }, day(15)), null);
+});
+
+test("closed and merged PRs alone do not exempt an issue", () => {
+  const linkedPRs = {
+    nodes: [{ state: "CLOSED" }, { state: "MERGED" }],
+    pageInfo: { hasNextPage: false },
+  };
+  assert.equal(plan({ ...issue, linkedPRs }, null, day(7)).action, "warn");
+});
+
+test("the daily check finds an open PR on a later page before writing", async () => {
+  const cursors = [];
+  const github = {
+    rest: { issues: { listForRepo: "list" } },
+    paginate: async () => [
+      { number: 1, node_id: "issue", labels: [], assignees: issue.assignees.nodes, updated_at: date(0) },
+    ],
+    graphql: async (_, { after }) => {
+      cursors.push(after);
+      const linkedPRs = after
+        ? { nodes: [{ state: "OPEN" }], pageInfo: { hasNextPage: false } }
+        : { nodes: [{ state: "MERGED" }], pageInfo: { hasNextPage: true, endCursor: "next" } };
+      return { node: { ...issue, linkedPRs } };
+    },
+  };
+  const counts = await run(github, {}, true, day(15));
+  assert.deepEqual(cursors, [null, "next"]);
+  assert.deepEqual(counts, { warn: 0, label: 0, remove: 0 });
 });
 
 for (const item of [issue, pr]) {

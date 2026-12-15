@@ -112,8 +112,11 @@ We encourage contributors to focus on delivering quality over quantity. As a gen
 
 ### Inactivity reminders
 
-We check assigned issues and open PRs with a current **Changes requested** review
-daily. Unassigned issues and PRs waiting for a reviewer do not get reminders.
+The daily check covers assigned issues **without an open linked PR** and open
+PRs with a current **Changes requested** review. An open draft counts as a linked PR.
+Use the issue's **Development** section to [link your PR](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue).
+If your PR targets `main`, you can also write `Closes #123` in its description
+using the correct issue number.
 
 - After 7 days without activity, the bot asks the assignees or PR author for an update.
 - If the next 7 days after the reminder also pass without activity, the bot adds the `stale` label.
@@ -608,7 +611,7 @@ This section applies to contributors participating in **Elite Coders Winter of C
 
 4. **Approach comment required.** Before requesting assignment, post a comment explaining your planned approach (which files, what changes, estimated timeline). "Assign me" without context will be ignored.
 
-5. **Keep your work active.** After 7 quiet days, expect a [reminder](#inactivity-reminders). Another 7 days without activity adds the `stale` label. You can reply with a progress update or ask for help.
+5. **Keep your work active.** Link your open PR to stop [issue reminders](#inactivity-reminders). If you haven't opened a PR yet or a reviewer has requested changes, share a progress update within 7 days or ask for help.
 
 6. **One PR per issue.** Don't bundle unrelated fixes. If you find something else while working, open a separate issue for it.
 
