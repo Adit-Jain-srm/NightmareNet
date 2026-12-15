@@ -81,7 +81,8 @@ export function isKeyboardHelpHintDismissed(): boolean {
   try {
     return localStorage.getItem(KEYBOARD_HELP_HINT_KEY) === "true";
   } catch {
-    return false;
+    // Do not show a repeatable startup hint when persistence is unavailable.
+    return true;
   }
 }
 
