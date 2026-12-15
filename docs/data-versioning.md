@@ -16,9 +16,31 @@ push/pull artifacts to a remote while git keeps only the small pointer files.
 pip install dvc
 ```
 
-This repo is already initialized (`.dvc/`, `dvc.yaml`, `dvc.lock`). The default
-remote is a **local filesystem** store at `.dvc/local-remote` (for testing). You
-can later point it at S3/GCS:
+This repo is already initialized (`.dvc/`, `dvc.yaml`, `dvc.lock`). The checked-in
+default remote is a **local filesystem** store for testing. In `.dvc/config`, its
+URL is `local-remote`, a relative path resolved from the directory containing
+that config file (`.dvc/`). From the repository root, the store is therefore at
+`.dvc/local-remote`—not at the root-level `local-remote` directory.
+
+To use a machine-specific remote URI without changing the shared, tracked
+`.dvc/config`, set a local override (stored in `.dvc/config.local`, which should
+not be committed):
+
+```bash
+dvc remote modify --local localremote url s3://your-bucket/nightmarenet
+```
+
+Use the remote name configured in `.dvc/config` (`localremote`) and replace the
+example URI with your own. Configure the credentials required by your storage
+provider separately. To remove the override and return to the checked-in
+filesystem remote, run:
+
+```bash
+dvc remote modify --local --unset localremote url
+```
+
+To add a shared remote instead, edit the project config intentionally. For
+example, the following adds an S3 remote and makes it the default for everyone:
 
 ```bash
 dvc remote add -d s3remote s3://your-bucket/nightmarenet
