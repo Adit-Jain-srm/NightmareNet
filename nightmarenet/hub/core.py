@@ -13,7 +13,32 @@ logger = logging.getLogger(__name__)
 
 @require_hf_hub
 def push_model(model_dir: str, repo_id: str, metadata_path: Optional[str] = None) -> None:
-    """Uploads a local model directory to the HuggingFace Hub."""
+    """Upload a local model artifact directory to the Hugging Face Hub.
+
+    Args:
+        model_dir: Local directory containing the model artifacts to upload. The
+            directory must already exist and be a directory.
+        repo_id: Hugging Face model repository ID, for example
+            ``"org-name/model-name"``. The repository is created if it does not
+            already exist.
+        metadata_path: Optional path to a YAML file containing model metadata.
+            The YAML document must be a mapping. When provided, its values are
+            used to generate ``README.md`` in ``model_dir`` before uploading.
+
+    Returns:
+        None. ``README.md`` may be written or overwritten locally as a side
+        effect, followed by creation of the remote repository and upload of the
+        complete directory.
+
+    Raises:
+        FileNotFoundError: If ``model_dir`` is missing or is not a directory, or
+            if ``metadata_path`` is provided but does not exist.
+        RuntimeError: If ``HF_TOKEN`` is not set.
+        TypeError: If the metadata YAML does not contain a mapping.
+        ImportError: If ``huggingface_hub`` is not installed.
+        Exception: Any error raised by Hugging Face repository creation or
+            upload is propagated to the caller.
+    """
     from huggingface_hub import HfApi
 
     src_path = Path(model_dir)
@@ -51,8 +76,25 @@ def push_model(model_dir: str, repo_id: str, metadata_path: Optional[str] = None
 
 @require_hf_hub
 def pull_model(repo_id: str, target_dir: str) -> None:
-    """
-    Downloads structural weights artifacts from public/private HuggingFace repositories natively.
+    """Download a model repository snapshot into a local directory.
+
+    Args:
+        repo_id: Hugging Face model repository ID, for example
+            ``"org-name/model-name"``. The repository must be accessible to the
+            current Hugging Face credentials.
+        target_dir: Local directory in which to write the downloaded snapshot.
+            It is created, including missing parent directories, when necessary.
+
+    Returns:
+        None. The repository snapshot is downloaded into ``target_dir`` as a
+        local side effect. If ``HF_TOKEN`` is set, it is passed to the Hub client;
+        otherwise the download is attempted without an explicit token.
+
+    Raises:
+        ImportError: If ``huggingface_hub`` is not installed.
+        Exception: Any authentication, repository-access, network, download, or
+            file-integrity error raised by ``snapshot_download`` is propagated to
+            the caller.
     """
     from huggingface_hub import snapshot_download
 
