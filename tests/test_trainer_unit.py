@@ -1,6 +1,8 @@
 """Unit tests for nightmarenet.training.trainer."""
 
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -104,6 +106,32 @@ class TestTrainerUnit(unittest.TestCase):
         self.assertEqual(trainer.device.type, "cpu")
         self.assertFalse(trainer.use_amp)
         self.assertIsNotNone(trainer.optimizer)
+
+    def test_tokenize_dataset_public_export_preserves_import_identity(self):
+        script = """
+import importlib
+import sys
+
+if sys.argv[1] == "package-first":
+    from nightmarenet.training import Trainer, _tokenize_dataset as package_helper
+    trainer_module = importlib.import_module("nightmarenet.training.trainer")
+else:
+    trainer_module = importlib.import_module("nightmarenet.training.trainer")
+    from nightmarenet.training import Trainer, _tokenize_dataset as package_helper
+
+assert Trainer is trainer_module.Trainer
+assert package_helper is trainer_module._tokenize_dataset
+print("ok")
+"""
+
+        for import_order in ("package-first", "trainer-first"):
+            result = subprocess.run(
+                [sys.executable, "-c", script, import_order],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.stdout.strip(), "ok")
 
     def test_vision_wrapper(self):
         base = nn.Linear(5, 2)
