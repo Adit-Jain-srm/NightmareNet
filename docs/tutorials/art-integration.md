@@ -4,16 +4,32 @@ This guide shows how to use IBM's [Adversarial Robustness Toolbox (ART)](https:/
 
 ## Installation
 
-Install NightmareNet with the `art` optional extra:
+Use Python 3.12 (the recommended development version) and install from source
+so the walkthrough uses the adapter in this repository. From a terminal:
 
 ```bash
-pip install 'nightmarenet[art]'
+git clone https://github.com/Adit-Jain-srm/NightmareNet.git
+cd NightmareNet
+python -m venv .venv
 ```
 
-Or add it to your existing installation:
+Activate the environment on Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Or on macOS/Linux:
 
 ```bash
-pip install adversarial-robustness-toolbox>=1.15.0
+source .venv/bin/activate
+```
+
+Then install the repository with its optional ART extra:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e ".[art]"
 ```
 
 ## Quick Start: a complete local CPU example
@@ -22,10 +38,12 @@ The following walkthrough is self-contained: it creates a tiny deterministic
 classifier, generates local synthetic inputs, wraps the model, and runs a
 single FGSM attack. It does not download a model or dataset.
 
-### 1. Install the optional integration
+### 1. Check the installation
+
+After completing the source installation above, verify the imports:
 
 ```bash
-python -m pip install 'nightmarenet[art]'
+python -c "import art; from nightmarenet.evaluation.art_adapter import NightmareNetARTClassifier"
 ```
 
 ### 2. Save and run the example
@@ -109,7 +127,7 @@ arrays with shape `(N, C)`.
 from nightmarenet.evaluation.art_adapter import run_art_benchmark
 
 results = run_art_benchmark(
-    art_classifier,
+    wrapper.classifier,
     x=x_test,
     y=y_test,
     attacks=["pgd", "fgsm", "cw"],
