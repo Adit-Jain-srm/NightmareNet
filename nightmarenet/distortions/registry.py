@@ -52,8 +52,10 @@ class DistortionRegistry:
 
     Engines are identified by name and stored with optional metadata. Built-ins,
     valid installed entry-point plugins, and explicitly registered custom
-    engines are available through the same interface. Names returned by
-    :attr:`engine_names` and listing methods are sorted alphabetically.
+    engines are available through the same interface. :attr:`engine_names`
+    returns registered keys in alphabetical order. Listing methods iterate in
+    that key order, then merge metadata after the generated ``name`` field, so
+    metadata can override the displayed name without changing the ordering.
 
     Registered callables should accept ``(text, strength, seed)`` and return a
     string. :meth:`apply` can also forward extra keyword arguments supported by
@@ -229,11 +231,12 @@ class DistortionRegistry:
         return fn(text, strength, seed)
 
     def list_engines(self) -> List[Dict[str, Any]]:
-        """Return registered text engines with metadata in name order.
+        """Return registered text engines with metadata.
 
         Returns:
-            A list of mappings, each containing ``name`` and the engine's
-            metadata. The list is sorted alphabetically by name.
+            A list of mappings sorted by registered engine key. Each mapping
+            contains the generated ``name`` and engine metadata; metadata is
+            merged afterward and may override the displayed ``name`` value.
         """
         return [
             {"name": name, **self._metadata.get(name, {})} for name in sorted(self._engines.keys())
@@ -244,9 +247,11 @@ class DistortionRegistry:
 
         Returns:
             A mapping initialized with ``builtin``, ``plugin``, and ``custom``
-            lists. Each list contains name-sorted engine mappings. Engines with
-            no source metadata are grouped under ``custom``; other source keys
-            are added as needed.
+            lists. Each list contains mappings in registered-key alphabetical
+            order. The generated ``name`` is merged with metadata afterward, so
+            metadata may override the displayed name. Engines with no source
+            metadata are grouped under ``custom``; other source keys are added
+            as needed.
         """
         result: Dict[str, List[Dict[str, Any]]] = {"builtin": [], "plugin": [], "custom": []}
         for name in sorted(self._engines.keys()):
@@ -336,8 +341,10 @@ class VisionDistortionRegistry:
 
     Engines are identified by name and stored with optional metadata. Built-ins,
     valid installed vision entry-point plugins, and explicitly registered
-    custom engines share this interface. Names returned by :attr:`engine_names`
-    and listing methods are sorted alphabetically.
+    custom engines share this interface. :attr:`engine_names` returns
+    registered keys in alphabetical order. Listing methods iterate in that
+    key order, then merge metadata after the generated ``name`` field, so
+    metadata can override the displayed name without changing the ordering.
 
     Registered callables should accept ``(image, strength, seed)`` and return a
     tensor. Unlike the text registry, vision :meth:`apply` does not accept
@@ -501,11 +508,12 @@ class VisionDistortionRegistry:
         return self._engines[name](image, strength, seed)
 
     def list_engines(self) -> List[Dict[str, Any]]:
-        """Return registered vision engines with metadata in name order.
+        """Return registered vision engines with metadata.
 
         Returns:
-            A list of mappings, each containing ``name`` and the engine's
-            metadata. The list is sorted alphabetically by name.
+            A list of mappings sorted by registered engine key. Each mapping
+            contains the generated ``name`` and engine metadata; metadata is
+            merged afterward and may override the displayed ``name`` value.
         """
         return [
             {"name": name, **self._metadata.get(name, {})} for name in sorted(self._engines.keys())
@@ -516,9 +524,11 @@ class VisionDistortionRegistry:
 
         Returns:
             A mapping initialized with ``builtin``, ``plugin``, and ``custom``
-            lists. Each list contains name-sorted engine mappings. Engines with
-            no source metadata are grouped under ``custom``; other source keys
-            are added as needed.
+            lists. Each list contains mappings in registered-key alphabetical
+            order. The generated ``name`` is merged with metadata afterward, so
+            metadata may override the displayed name. Engines with no source
+            metadata are grouped under ``custom``; other source keys are added
+            as needed.
         """
         result: Dict[str, List[Dict[str, Any]]] = {"builtin": [], "plugin": [], "custom": []}
         for name in sorted(self._engines.keys()):
