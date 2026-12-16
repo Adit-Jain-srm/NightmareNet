@@ -62,7 +62,109 @@ docker run -d \
 
 ---
 
-## 4. Docker Compose Orchestration
+## 4. Kubernetes Deployment and Service
+
+The following example runs the API as one Kubernetes replica and exposes it
+inside the cluster with a `ClusterIP` Service. It uses the repository's
+`docker/Dockerfile.api`: the image starts
+`uvicorn nightmarenet.api.app:app --host 0.0.0.0 --port 8000 --proxy-headers`
+and listens on container port `8000`.
+
+Build the image and make it available to your Kubernetes cluster. For a remote
+cluster, push it to a registry the cluster can access and replace the image
+reference below. For a local cluster, use that cluster's image-loading workflow.
+
+```bash
+docker build -t nightmarenet/api:local -f docker/Dockerfile.api .
+```
+
+Create the API key Secret using a private value; do not commit credentials to
+the repository:
+
+```bash
+kubectl create secret generic nightmarenet-api \
+  --from-literal=NIGHTMARENET_API_KEY='replace-with-a-long-random-key'
+```
+
+Save the following manifest as `nightmarenet-api.yaml`:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nightmarenet-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nightmarenet-api
+  template:
+    metadata:
+      labels:
+        app: nightmarenet-api
+    spec:
+      containers:
+        - name: api
+          image: nightmarenet/api:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: NIGHTMARENET_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: nightmarenet-api
+                  key: NIGHTMARENET_API_KEY
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nightmarenet-api
+spec:
+  type: ClusterIP
+  selector:
+    app: nightmarenet-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP
+```
+
+Apply the manifest and wait for the Deployment to become ready:
+
+```bash
+kubectl apply -f nightmarenet-api.yaml
+kubectl rollout status deployment/nightmarenet-api
+kubectl get service nightmarenet-api
+```
+
+The Service is reachable by other Pods at
+`http://nightmarenet-api:8000`. To check it from your workstation, forward the
+Service port and request the public health route:
+
+```bash
+kubectl port-forward service/nightmarenet-api 8000:8000
+curl http://localhost:8000/api/v1/health
+```
+
+The health route is `/api/v1/health` and does not require the API key. Other
+protected API routes require the `X-API-Key` header. This single-replica example
+does not configure persistent storage or horizontal scaling.
+
+---
+
+## 5. Docker Compose Orchestration
 
 The repository includes a ready-to-run `docker-compose.yml` for unified local setup. By default, it orchestrates the functional API and frontend dashboard:
 
@@ -86,7 +188,7 @@ This starts the auxiliary services:
 
 ---
 
-## 5. Health Checks and Monitoring
+## 6. Health Checks and Monitoring
 
 Production reverse proxies (like Nginx, Traefik, or AWS ALB) should target the health check endpoint to monitor service status.
 
@@ -107,7 +209,7 @@ curl -X GET "http://localhost:8000/api/v1/health"
 
 ---
 
-## 6. Example API Requests
+## 7. Example API Requests
 
 ### 1. Generating a Nightmare Distortion
 
@@ -151,7 +253,7 @@ curl -X POST "http://localhost:8000/api/v1/notifications/test-webhook" \
 
 ---
 
-## 7. Scaling and Performance Considerations
+## 8. Scaling and Performance Considerations
 
 *   **VRAM Isolation**: Heavy adversarial generation requires significant GPU resources. In production, run the `worker` service on GPU-enabled instances (like AWS `g4dn.xlarge`), while keeping the stateless `api` containers on standard CPU instances.
 *   **Gunicorn Workers**: In CPU environments, run Uvicorn behind Gunicorn to manage multi-process request distribution:
