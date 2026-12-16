@@ -147,6 +147,26 @@ def test_yaml_check_distinguishes_booleans_from_numbers():
     )
 
 
+def test_upload_schema_normalization_is_stable_across_dependency_versions():
+    field = {"type": "string", "contentMediaType": "application/octet-stream", "title": "File"}
+    spec = {"components": {"schemas": {"Upload": {"properties": {"file": field}}}}}
+    normalized = export_openapi._normalize_descriptions(spec)
+    expected = {**field, "format": "binary"}
+    assert normalized["components"]["schemas"]["Upload"]["properties"]["file"] == expected
+    assert "format" not in field
+    field["format"] = "binary"
+    assert export_openapi._normalize_descriptions(spec) == normalized
+    assert export_openapi._normalize_descriptions(normalized) == normalized
+
+
+def test_normalization_preserves_other_media_types_and_explicit_formats():
+    fields = [
+        {"type": "string", "contentMediaType": "text/plain"},
+        {"type": "string", "contentMediaType": "application/octet-stream", "format": "byte"},
+    ]
+    assert export_openapi._normalize_descriptions(fields) == fields
+
+
 def test_committed_formats_match_live_schema():
     spec = export_openapi.build_spec()
     assert (

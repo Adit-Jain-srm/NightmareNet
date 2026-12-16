@@ -33,6 +33,14 @@ def _pyproject_version() -> str:
 
 def _normalize_descriptions(obj):
     if isinstance(obj, dict):
+        # FastAPI/Pydantic versions differ on whether UploadFile includes this
+        # OpenAPI format alongside its binary media type. Preserve the explicit
+        # binary format used by existing schema consumers on every version.
+        if (
+            obj.get("type") == "string"
+            and obj.get("contentMediaType") == "application/octet-stream"
+        ):
+            obj = {"format": "binary", **obj}
         new_obj = {}
         for k, v in obj.items():
             if (
