@@ -541,7 +541,7 @@ NightmareNet ships as a unified workspace where every concern gets its own first
 | 16 | **Trend Analysis** | Robustness improvement over cycles; converge curves; ablation comparisons |
 | 17 | **Self-Health Monitor** | API health, GPU saturation, queue depth, worker liveness, latency p95/p99 |
 | 18 | **AI Assistant** | Context-aware copilot answering questions about the current experiment |
-| 19 | **Settings** | API keys, model defaults, distortion strengths, CORS, rate limits |
+| 19 | **Settings** | API keys, model defaults, distortion strengths, CORS, rate limits; webhook connection tests show success/error status with distinct optional sound cues |
 | 20 | **Team Management** | RBAC (admin/member/viewer), org switcher, seat allocation, SSO (enterprise) |
 
 ---
