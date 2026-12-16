@@ -16,7 +16,9 @@ This tutorial focuses on running your first evaluation cycle on a pre-trained mo
 
 ## 2. Installation and Environment Setup
 
-Ensure you have Python 3.9 or higher. We recommend using a virtual environment.
+Use Python 3.9–3.12; Python 3.12 is recommended. We also recommend using a
+virtual environment. For setup problems, see the [Setup and Environment
+Troubleshooting guide](../development/troubleshooting.md).
 
 ### Step 1: Install from the Repository
 
@@ -160,19 +162,11 @@ print(f"Area Under Robustness Curve (AUC): {results['robustness']['auc_robustnes
 
 ## 5. Troubleshooting Common Issues
 
-### Issue 1: `ModuleNotFoundError: No module named 'nightmarenet'`
-*   **Cause**: You executed python/pytest from outside the virtual environment, or the package was not installed in editable mode.
-*   **Solution**: Ensure your virtual environment is activated and run:
-    ```bash
-    pip install -e ".[dev,api]"
-    ```
-    If running scripts manually, set the python path:
-    ```bash
-    $env:PYTHONPATH="."  # Windows (PowerShell)
-    export PYTHONPATH=.  # Unix/macOS
-    ```
+For environment and startup problems such as Python version mismatches, Docker,
+ports, `.env`, Make, pip conflicts, or CUDA detection, see the shared
+[Setup and Environment Troubleshooting guide](../development/troubleshooting.md).
 
-### Issue 2: `torch` or `transformers` Loading Errors / CUDA OOM
+### Model loading errors or CUDA out-of-memory
 *   **Cause**: Heavy weights loaded on a low VRAM system.
 *   **Solution**: Use a smaller model like `distilbert-base-uncased` or run evaluation on `"cpu"` by setting `device: "cpu"` in your script or configuration.
 
