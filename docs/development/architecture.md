@@ -114,7 +114,66 @@ See [Adding Metrics](adding-metrics.md) for how to extend this dispatch.
 
 ## Server architecture
 
-The hosted server (`nightmarenet_server/`) adds authentication, a multi-tenant database, Celery workers, and semantic experiment search on top of the OSS API. It is documented separately in [`docs/development/local-stack.md`](local-stack.md); the deployment topology and OSS/hosted split are described in [`docs/architecture/`](../architecture/).
+### Standalone and hosted request paths
+
+The browser-facing frontend is the same Next.js application in either setup. Its `/api/*` rewrite points to the API process selected by `NEXT_API_REWRITE_URL`. A standalone deployment targets the OSS FastAPI app; a hosted deployment targets the hosted FastAPI wrapper, which adds hosted routes and mounts the OSS app at `/`.
+
+```mermaid
+flowchart TD
+    Browser[Browser]
+    Web[Next.js frontend<br/>frontend/]
+    Rewrite{API rewrite target<br/>NEXT_API_REWRITE_URL}
+    OSS[Standalone FastAPI<br/>nightmarenet.api.app]
+    Hosted[Hosted FastAPI wrapper<br/>nightmarenet_server.app]
+    HostedRoutes[Hosted routes<br/>auth, keys, audit, realtime]
+    MountedCore[Mounted OSS FastAPI app<br/>nightmarenet.api.app]
+    Runner[PipelineRunner<br/>background thread]
+    Pipeline[nightmarenet Pipeline]
+    DB[(Hosted database<br/>SQLite default; PostgreSQL optional)]
+    Redis[(Redis<br/>optional: cache, rate-limit backend, or Celery broker)]
+    Search[Optional hosted search route<br/>local FAISS / NumPy index]
+    Worker[Hosted worker<br/>optional fallback poller or Celery task]
+
+    Browser -->|page request| Web
+    Web -->|/api/* rewrite| Rewrite
+    Rewrite -->|standalone target| OSS
+    Rewrite -->|hosted target| Hosted
+    OSS -->|pipeline create request| Runner
+    Runner --> Pipeline
+    Hosted -->|hosted endpoint| HostedRoutes
+    Hosted -->|other API routes| MountedCore
+    MountedCore -->|pipeline create request| Runner
+    HostedRoutes -->|DB-backed routes| DB
+    HostedRoutes -.->|optional search route| Search
+    Hosted -.->|optional rate-limit backend| Redis
+    Worker -.->|reads pending runs / broker| DB
+    Worker -.->|Celery broker when configured| Redis
+
+    classDef core fill:#06B6D4,stroke:#0891B2,color:#020617
+    classDef hosted fill:#818CF8,stroke:#6366F1,color:#020617
+    classDef optional fill:#F8FAFC,stroke:#64748B,color:#0F172A,stroke-dasharray:5 5
+    class OSS,Runner,Pipeline,MountedCore core
+    class Hosted,HostedRoutes hosted
+    class DB,Redis,Search,Worker optional
+```
+
+**Legend:** solid arrows show the request or execution path; dashed arrows show optional hosted integrations. `NEXT_API_REWRITE_URL` selects which API process receives the frontend request. In the hosted process, `create_app()` registers hosted routers before mounting the OSS app, so hosted endpoints are served by the wrapper and remaining OSS endpoints by the mounted core.
+
+For a standalone pipeline request, `POST /api/v1/pipeline/create` reaches the OSS app and starts a `PipelineRunner` thread, which runs the core `Pipeline`. For a hosted request to a hosted route, the wrapper handles the route and uses the hosted database where that route needs persistence. The hosted worker is a separate optional execution path: the fallback worker polls pending database runs, while Celery exposes a task entry point using Redis as its broker. The current OSS pipeline-create route does not enqueue that hosted task.
+
+For example, a standalone `POST /api/v1/pipeline/create` follows `Browser → Next.js → rewrite → OSS FastAPI → PipelineRunner → Pipeline`. A hosted `POST /api/v1/search` follows `Browser → Next.js → rewrite → hosted FastAPI → hosted search route → local search index`; database, Redis, and worker components are only involved where the selected hosted route or deployment config uses them.
+
+| Diagram element | Implementation |
+|---|---|
+| Frontend API rewrites | [`frontend/next.config.ts`](../../frontend/next.config.ts) |
+| Standalone API and pipeline-create route | [`nightmarenet/api/app.py`](../../nightmarenet/api/app.py), [`nightmarenet/pipeline_runner.py`](../../nightmarenet/pipeline_runner.py) |
+| Hosted wrapper, router registration, and core mount | [`nightmarenet_server/app.py`](../../nightmarenet_server/app.py) |
+| Hosted database configuration | [`nightmarenet_server/models/base.py`](../../nightmarenet_server/models/base.py) |
+| Optional Redis rate-limit backend | [`nightmarenet_server/middleware/rate_limiting.py`](../../nightmarenet_server/middleware/rate_limiting.py) |
+| Hosted search router and local index | [`nightmarenet_server/search/endpoints.py`](../../nightmarenet_server/search/endpoints.py), [`nightmarenet_server/search/index.py`](../../nightmarenet_server/search/index.py) |
+| Hosted task and worker paths | [`nightmarenet_server/tasks/celery_app.py`](../../nightmarenet_server/tasks/celery_app.py), [`nightmarenet_server/tasks/training.py`](../../nightmarenet_server/tasks/training.py), [`nightmarenet_server/tasks/fallback_worker.py`](../../nightmarenet_server/tasks/fallback_worker.py) |
+
+See [`docs/development/local-stack.md`](local-stack.md) for local startup instructions. Compose service profiles and environment settings are in [`docker-compose.yml`](../../docker-compose.yml).
 
 ## Related Documentation
 
