@@ -44,6 +44,7 @@ the frontend proxy paths come from [`next.config.ts`](../../frontend/next.config
 flowchart LR
   browser[Browser] -->|HTTP :3000| frontend[frontend\nNext.js]
   frontend -->|/api/* and /ws/* proxy\nNEXT_API_REWRITE_URL| api[api\nFastAPI :8000]
+  frontend -.->|waits for healthy| api
 
   subgraph hosted["hosted profile services"]
     worker[worker\nCelery]
