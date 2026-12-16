@@ -122,7 +122,7 @@ In-depth documentation for individual features lives in [`docs/features/`](docs/
 *   [Semantic Experiment Search](docs/features/search.md) — natural-language search API, indexing, and query syntax.
 *   [Webhook Notifications](docs/features/webhooks.md) — real-time alerts to Slack, Discord, and Teams.
 
-Client developers can also use the committed OpenAPI spec at [`docs/api/openapi.json`](docs/api/openapi.json) (regenerate with `make openapi`).
+Client developers can use the committed OpenAPI spec in [JSON](docs/api/openapi.json) or [YAML](docs/api/openapi.yaml) (regenerate both with `make openapi`).
 
 ### Developer Guide
 

@@ -14,6 +14,11 @@
           "type": "json",
           "path": "docs/api/openapi.json",
           "jsonpath": "$.info.version"
+        },
+        {
+          "type": "yaml",
+          "path": "docs/api/openapi.yaml",
+          "jsonpath": "$.info.version"
         }
       ]
     }

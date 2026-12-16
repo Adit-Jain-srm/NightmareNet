@@ -52,7 +52,12 @@ Link: </api/v1/evaluate/robustness>; rel="alternate"
 ## OpenAPI documentation
 
 - Deprecated endpoints should be marked as `deprecated: true` in the generated OpenAPI spec.
-- The committed spec lives at `docs/api/openapi.json` and should be regenerated when endpoint metadata changes.
+- The committed specs live at `docs/api/openapi.json` and `docs/api/openapi.yaml`.
+  Regenerate both with `make openapi` (or `python scripts/export_openapi.py`)
+  when endpoint metadata changes. CI runs `python scripts/export_openapi.py --check`
+  to check both formats against the normalized live schema.
+  Existing JSON consumers can still use `--output path/to/openapi.json` for a
+  JSON-only export/check; add `--yaml-output path/to/openapi.yaml` to include YAML.
 
 ## Migration guidance
 

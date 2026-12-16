@@ -22,24 +22,24 @@
           "baseline_strength": {
             "default": 0.3,
             "description": "Baseline distortion strength (milder).",
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Baseline Strength",
             "type": "number"
           },
           "challenge_strength": {
             "default": 0.8,
             "description": "Challenge distortion strength (stronger).",
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Challenge Strength",
             "type": "number"
           },
           "seed": {
             "anyOf": [
               {
-                "maximum": 2147483647,
-                "minimum": 0,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -438,8 +438,8 @@
           "seed": {
             "anyOf": [
               {
-                "maximum": 2147483647,
-                "minimum": 0,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -465,7 +465,7 @@
         "type": "object"
       },
       "DemoResponse": {
-        "description": "Response for the interactive demo — dream + nightmare in one call.",
+        "description": "Response for the interactive demo \u2014 dream + nightmare in one call.",
         "properties": {
           "dream": {
             "$ref": "#/components/schemas/DistortionDetail",
@@ -543,8 +543,8 @@
           "seed": {
             "anyOf": [
               {
-                "maximum": 2147483647,
-                "minimum": 0,
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -557,8 +557,8 @@
           "strength": {
             "default": 0.3,
             "description": "Distortion strength in [0, 1]. Dream: 0.2-0.3, Nightmare: 0.7-0.9.",
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Strength",
             "type": "number"
           },
@@ -769,23 +769,23 @@
         "properties": {
           "batch_size": {
             "default": 8,
-            "maximum": 64,
-            "minimum": 1,
+            "maximum": 64.0,
+            "minimum": 1.0,
             "title": "Batch Size",
             "type": "integer"
           },
           "dream_epochs": {
             "default": 1,
             "description": "Dream epochs per cycle.",
-            "maximum": 10,
-            "minimum": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
             "title": "Dream Epochs",
             "type": "integer"
           },
           "dream_strength": {
             "default": 0.25,
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Dream Strength",
             "type": "number"
           },
@@ -814,9 +814,9 @@
             "title": "Hf Subset"
           },
           "learning_rate": {
-            "default": 0.00005,
-            "exclusiveMinimum": 0,
-            "maximum": 1,
+            "default": 5e-05,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
             "title": "Learning Rate",
             "type": "number"
           },
@@ -848,23 +848,23 @@
           "nightmare_epochs": {
             "default": 1,
             "description": "Nightmare epochs per cycle.",
-            "maximum": 10,
-            "minimum": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
             "title": "Nightmare Epochs",
             "type": "integer"
           },
           "nightmare_strength": {
             "default": 0.8,
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Nightmare Strength",
             "type": "number"
           },
           "num_cycles": {
             "default": 1,
             "description": "Sleep cycles.",
-            "maximum": 10,
-            "minimum": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
             "title": "Num Cycles",
             "type": "integer"
           },
@@ -903,8 +903,8 @@
           "wake_epochs": {
             "default": 1,
             "description": "Wake epochs per cycle.",
-            "maximum": 10,
-            "minimum": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
             "title": "Wake Epochs",
             "type": "integer"
           },
@@ -1018,7 +1018,7 @@
             "title": "Error"
           },
           "eta_seconds": {
-            "default": 0,
+            "default": 0.0,
             "title": "Eta Seconds",
             "type": "number"
           },
@@ -1041,12 +1041,12 @@
             "type": "boolean"
           },
           "phase_loss": {
-            "default": 0,
+            "default": 0.0,
             "title": "Phase Loss",
             "type": "number"
           },
           "progress_pct": {
-            "default": 0,
+            "default": 0.0,
             "title": "Progress Pct",
             "type": "number"
           },
@@ -1101,8 +1101,8 @@
             ],
             "description": "Distortion strengths to test at (each must be in [0, 1]).",
             "items": {
-              "maximum": 1,
-              "minimum": 0,
+              "maximum": 1.0,
+              "minimum": 0.0,
               "type": "number"
             },
             "minItems": 1,
@@ -1263,24 +1263,24 @@
           "batch_size": {
             "default": 8,
             "description": "Training batch size.",
-            "maximum": 256,
-            "minimum": 1,
+            "maximum": 256.0,
+            "minimum": 1.0,
             "title": "Batch Size",
             "type": "integer"
           },
           "dream_epochs": {
             "default": 2,
             "description": "Epochs per dream phase.",
-            "maximum": 50,
-            "minimum": 0,
+            "maximum": 50.0,
+            "minimum": 0.0,
             "title": "Dream Epochs",
             "type": "integer"
           },
           "dream_strength": {
             "default": 0.25,
             "description": "Dream distortion strength.",
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Dream Strength",
             "type": "number"
           },
@@ -1293,16 +1293,16 @@
           "kl_weight": {
             "default": 0.1,
             "description": "KL divergence loss weight during dream phase.",
-            "maximum": 10,
-            "minimum": 0,
+            "maximum": 10.0,
+            "minimum": 0.0,
             "title": "Kl Weight",
             "type": "number"
           },
           "learning_rate": {
-            "default": 0.00005,
+            "default": 5e-05,
             "description": "Base learning rate.",
-            "exclusiveMinimum": 0,
-            "maximum": 1,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
             "title": "Learning Rate",
             "type": "number"
           },
@@ -1321,40 +1321,40 @@
           "nightmare_epochs": {
             "default": 1,
             "description": "Epochs per nightmare phase.",
-            "maximum": 50,
-            "minimum": 0,
+            "maximum": 50.0,
+            "minimum": 0.0,
             "title": "Nightmare Epochs",
             "type": "integer"
           },
           "nightmare_lr_multiplier": {
-            "default": 2,
+            "default": 2.0,
             "description": "Learning rate multiplier for nightmare phase.",
-            "maximum": 10,
-            "minimum": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
             "title": "Nightmare Lr Multiplier",
             "type": "number"
           },
           "nightmare_strength": {
             "default": 0.8,
             "description": "Nightmare distortion strength.",
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Nightmare Strength",
             "type": "number"
           },
           "num_cycles": {
             "default": 3,
             "description": "Number of full sleep cycles.",
-            "maximum": 100,
-            "minimum": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
             "title": "Num Cycles",
             "type": "integer"
           },
           "pruning_ratio": {
             "default": 0.2,
             "description": "Fraction of weights to prune.",
-            "exclusiveMaximum": 1,
-            "minimum": 0,
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
             "title": "Pruning Ratio",
             "type": "number"
           },
@@ -1367,8 +1367,8 @@
           "wake_epochs": {
             "default": 3,
             "description": "Epochs per wake phase.",
-            "maximum": 50,
-            "minimum": 0,
+            "maximum": 50.0,
+            "minimum": 0.0,
             "title": "Wake Epochs",
             "type": "integer"
           }
@@ -1612,7 +1612,7 @@
     }
   },
   "info": {
-    "description": "Autonomous AI Self-Improvement Platform — Dream & Nightmare Distortion Service",
+    "description": "Autonomous AI Self-Improvement Platform \u2014 Dream & Nightmare Distortion Service",
     "title": "NightmareNet API",
     "version": "0.6.1"
   },
@@ -1685,7 +1685,7 @@
     },
     "/api/v1/badge/{score}.svg": {
       "get": {
-        "description": "Render a shields.io-style SVG badge for ``score`` ∈ ``[0, 1]``.",
+        "description": "Render a shields.io-style SVG badge for ``score`` \u2208 ``[0, 1]``.",
         "operationId": "badge_svg_api_v1_badge__score__svg_get",
         "parameters": [
           {
@@ -2063,7 +2063,7 @@
             "description": "Successful Response"
           },
           "400": {
-            "description": "Bad request — invalid input"
+            "description": "Bad request \u2014 invalid input"
           },
           "422": {
             "content": {
@@ -2489,7 +2489,7 @@
     },
     "/api/v1/generate/dream": {
       "post": {
-        "description": "Generate dream-distorted text with mild perturbations.\n\nDream distortions use text-level and semantic-level transformations\nat lower strength (recommended 0.2–0.3) to create slightly altered\ntraining data that forces pattern generalization.",
+        "description": "Generate dream-distorted text with mild perturbations.\n\nDream distortions use text-level and semantic-level transformations\nat lower strength (recommended 0.2\u20130.3) to create slightly altered\ntraining data that forces pattern generalization.",
         "operationId": "generate_dream_api_v1_generate_dream_post",
         "requestBody": {
           "content": {
@@ -2587,7 +2587,7 @@
     },
     "/api/v1/generate/nightmare": {
       "post": {
-        "description": "Generate nightmare-distorted text with aggressive perturbations.\n\nNightmare distortions apply text-level, semantic-level, AND adversarial\ntransformations at higher strength (recommended 0.7–0.9) to stress-test\nmodel robustness.",
+        "description": "Generate nightmare-distorted text with aggressive perturbations.\n\nNightmare distortions apply text-level, semantic-level, AND adversarial\ntransformations at higher strength (recommended 0.7\u20130.9) to stress-test\nmodel robustness.",
         "operationId": "generate_nightmare_api_v1_generate_nightmare_post",
         "requestBody": {
           "content": {

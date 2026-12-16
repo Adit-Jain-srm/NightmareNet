@@ -14,7 +14,7 @@ help:
 	@echo "  make lint           - run ruff check"
 	@echo "  make typecheck      - run mypy on nightmarenet/"
 	@echo "  make format         - auto-fix formatting with ruff format"
-	@echo "  make openapi        - regenerate docs/api/openapi.json"
+	@echo "  make openapi        - regenerate docs/api/openapi.json and openapi.yaml"
 	@echo "  make frontend-build - build the Next.js frontend"
 	@echo "  make frontend-test  - run frontend tests"
 	@echo "  make verify-stack   - verify a running docker compose stack is healthy"

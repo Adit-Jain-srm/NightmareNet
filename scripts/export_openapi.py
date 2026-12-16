@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the FastAPI OpenAPI schema to docs/api/openapi.json.
+"""Export the FastAPI OpenAPI schema to docs/api/openapi.json and openapi.yaml.
 
 Usage:
     python scripts/export_openapi.py
@@ -16,8 +16,11 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "docs" / "api" / "openapi.json"
+DEFAULT_YAML_OUT = DEFAULT_OUT.with_suffix(".yaml")
 
 
 def _pyproject_version() -> str:
@@ -30,6 +33,14 @@ def _pyproject_version() -> str:
 
 def _normalize_descriptions(obj):
     if isinstance(obj, dict):
+        # FastAPI/Pydantic versions differ on whether UploadFile includes this
+        # OpenAPI format alongside its binary media type. Preserve the explicit
+        # binary format used by existing schema consumers on every version.
+        if (
+            obj.get("type") == "string"
+            and obj.get("contentMediaType") == "application/octet-stream"
+        ):
+            obj = {"format": "binary", **obj}
         new_obj = {}
         for k, v in obj.items():
             if (
@@ -65,8 +76,26 @@ def build_spec() -> dict:
     return _normalize_descriptions(spec)
 
 
-def dump_spec(spec: dict) -> str:
+def dump_spec(spec: dict, *, as_yaml: bool = False) -> str:
+    if as_yaml:
+        # Round-trip through JSON so both formats use the same JSON-compatible values.
+        return yaml.safe_dump(json.loads(json.dumps(spec)), sort_keys=True, allow_unicode=True)
     return json.dumps(spec, indent=2, sort_keys=True) + "\n"
+
+
+def _parse_yaml_for_check(text: str) -> object:
+    class UniqueKeyLoader(yaml.SafeLoader):
+        pass
+
+    def mapping(loader, node):
+        pairs = loader.construct_pairs(node, deep=True)
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate object key")
+        return result
+
+    UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+    return _parse_for_check(json.dumps(yaml.load(text, Loader=UniqueKeyLoader)))
 
 
 def _parse_for_check(text: str) -> object:
@@ -91,9 +120,10 @@ def main() -> int:
         "-o",
         "--output",
         type=Path,
-        default=DEFAULT_OUT,
-        help=f"output path (default: {DEFAULT_OUT})",
+        default=None,
+        help="JSON output path; when supplied, only JSON is exported unless --yaml-output is set",
     )
+    parser.add_argument("--yaml-output", type=Path, help="optional YAML output path")
     parser.add_argument(
         "--check",
         action="store_true",
@@ -102,7 +132,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        text = dump_spec(build_spec())
+        spec = build_spec()
     except ImportError as exc:
         print(
             f"Failed to import API app (install with: pip install -e '.[api]'): {exc}",
@@ -110,41 +140,51 @@ def main() -> int:
         )
         return 1
 
-    if args.check:
-        if not args.output.exists():
-            print(f"Missing committed spec: {args.output}", file=sys.stderr)
+    outputs = [(args.output or DEFAULT_OUT, False)]
+    if args.yaml_output is not None or args.output is None:
+        outputs.append((args.yaml_output or DEFAULT_YAML_OUT, True))
+
+    failed = False
+    for output, as_yaml in outputs:
+        text = dump_spec(spec, as_yaml=as_yaml)
+        if not args.check:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            with open(output, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            print(f"Wrote {output}")
+            continue
+        if not output.exists():
+            print(f"Missing committed spec: {output}", file=sys.stderr)
             print("Run: python scripts/export_openapi.py", file=sys.stderr)
-            return 1
-        committed = args.output.read_text(encoding="utf-8")
+            failed = True
+            continue
+        committed = output.read_text(encoding="utf-8")
         try:
-            matches = _parse_for_check(committed) == _parse_for_check(text)
-        except ValueError as exc:
-            print(f"Invalid OpenAPI JSON in {args.output}: {exc}", file=sys.stderr)
-            return 1
+            parse = _parse_yaml_for_check if as_yaml else _parse_for_check
+            matches = parse(committed) == parse(text)
+        except (ValueError, TypeError, yaml.YAMLError) as exc:
+            print(f"Invalid OpenAPI schema in {output}: {exc}", file=sys.stderr)
+            failed = True
+            continue
         if not matches:
             import difflib
 
             diff = difflib.unified_diff(
                 committed.splitlines(keepends=True),
                 text.splitlines(keepends=True),
-                fromfile=str(args.output),
+                fromfile=str(output),
                 tofile="generated",
             )
             print(
-                f"OpenAPI drift detected: {args.output} is out of date.",
+                f"OpenAPI drift detected: {output} is out of date.",
                 file=sys.stderr,
             )
             print("".join(diff), file=sys.stderr)
             print("Run: make openapi  (or python scripts/export_openapi.py)", file=sys.stderr)
-            return 1
-        print(f"OpenAPI spec is up to date: {args.output}")
-        return 0
-
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.output, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    print(f"Wrote {args.output}")
-    return 0
+            failed = True
+            continue
+        print(f"OpenAPI spec is up to date: {output}")
+    return int(failed)
 
 
 if __name__ == "__main__":
