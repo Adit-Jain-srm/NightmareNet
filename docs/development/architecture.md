@@ -120,34 +120,34 @@ The browser-facing frontend is the same Next.js application in either setup. Its
 
 ```mermaid
 flowchart TD
-    Browser[Browser]
-    Web[Next.js frontend<br/>frontend/]
-    Rewrite{API rewrite target<br/>NEXT_API_REWRITE_URL}
-    OSS[Standalone FastAPI<br/>nightmarenet.api.app]
-    Hosted[Hosted FastAPI wrapper<br/>nightmarenet_server.app]
-    HostedRoutes[Hosted routes<br/>auth, keys, audit, realtime]
-    MountedCore[Mounted OSS FastAPI app<br/>nightmarenet.api.app]
-    Runner[PipelineRunner<br/>background thread]
-    Pipeline[nightmarenet Pipeline]
-    DB[(Hosted database<br/>SQLite default; PostgreSQL optional)]
-    Redis[(Redis<br/>optional: cache, rate-limit backend, or Celery broker)]
-    Search[Optional hosted search route<br/>local FAISS / NumPy index]
-    Worker[Hosted worker<br/>optional fallback poller or Celery task]
+    Browser["Browser"]
+    Web["Next.js frontend<br/>frontend/"]
+    Rewrite{"API rewrite target<br/>NEXT_API_REWRITE_URL"}
+    OSS["Standalone FastAPI<br/>nightmarenet.api.app"]
+    Hosted["Hosted FastAPI wrapper<br/>nightmarenet_server.app"]
+    HostedRoutes["Hosted routes<br/>auth, keys, audit, realtime"]
+    MountedCore["Mounted OSS FastAPI app<br/>nightmarenet.api.app"]
+    Runner["PipelineRunner<br/>background thread"]
+    Pipeline["nightmarenet Pipeline"]
+    DB[("Hosted database<br/>SQLite default; PostgreSQL optional")]
+    Redis[("Redis<br/>optional: cache, rate-limit backend, or Celery broker")]
+    Search["Optional hosted search route<br/>local FAISS / NumPy index"]
+    Worker["Hosted worker<br/>optional fallback poller or Celery task"]
 
-    Browser -->|page request| Web
-    Web -->|/api/* rewrite| Rewrite
-    Rewrite -->|standalone target| OSS
-    Rewrite -->|hosted target| Hosted
-    OSS -->|pipeline create request| Runner
+    Browser -->|"page request"| Web
+    Web -->|"/api/* rewrite"| Rewrite
+    Rewrite -->|"standalone target"| OSS
+    Rewrite -->|"hosted target"| Hosted
+    OSS -->|"pipeline create request"| Runner
     Runner --> Pipeline
-    Hosted -->|hosted endpoint| HostedRoutes
-    Hosted -->|other API routes| MountedCore
-    MountedCore -->|pipeline create request| Runner
-    HostedRoutes -->|DB-backed routes| DB
-    HostedRoutes -.->|optional search route| Search
-    Hosted -.->|optional rate-limit backend| Redis
-    Worker -.->|reads pending runs / broker| DB
-    Worker -.->|Celery broker when configured| Redis
+    Hosted -->|"hosted endpoint"| HostedRoutes
+    Hosted -->|"other API routes"| MountedCore
+    MountedCore -->|"pipeline create request"| Runner
+    HostedRoutes -->|"DB-backed routes"| DB
+    HostedRoutes -.->|"optional search route"| Search
+    Hosted -.->|"optional rate-limit backend"| Redis
+    Worker -.->|"reads pending runs / broker"| DB
+    Worker -.->|"Celery broker when configured"| Redis
 
     classDef core fill:#06B6D4,stroke:#0891B2,color:#020617
     classDef hosted fill:#818CF8,stroke:#6366F1,color:#020617
