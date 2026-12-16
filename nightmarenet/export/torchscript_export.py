@@ -29,7 +29,8 @@ def export_to_torchscript(model: torch.nn.Module, output_path: str, dummy_input:
             by ``model``. Values are passed in mapping order.
 
     Returns:
-        None. Writes the traced model to ``output_path`` after validation.
+        None. Writes the traced model to ``output_path`` before validation. If
+        validation fails, the written file may remain at that path.
 
     Raises:
         RuntimeError: If tracing or saving fails, or if the reloaded traced

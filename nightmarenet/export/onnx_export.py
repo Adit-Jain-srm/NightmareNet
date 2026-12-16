@@ -56,7 +56,8 @@ def export_to_onnx(
         opset: ONNX operator-set version passed to PyTorch's exporter.
 
     Returns:
-        None. Writes the ONNX model to ``output_path`` after validation.
+        None. Writes the ONNX model to ``output_path`` before validation. If
+        validation fails, the written file may remain at that path.
 
     Raises:
         ImportError: If ``onnx`` or ``onnxruntime`` is not installed.
