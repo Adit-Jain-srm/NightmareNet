@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "nightmarenet-sound-enabled";
+const PREFERENCE_EVENT = "nightmarenet-sound-preference-change";
 
 let audioCtx: AudioContext | null = null;
 let initialized = false;
@@ -166,10 +167,12 @@ interface UseSoundsReturn {
 
 export function useSounds(): UseSoundsReturn {
   const [enabled, setEnabled] = useState(true);
+  const enabledRef = useRef(true);
   const reducedMotion = useRef(false);
 
   useEffect(() => {
-    setEnabled(getStoredEnabled());
+    enabledRef.current = getStoredEnabled();
+    setEnabled(enabledRef.current);
     reducedMotion.current = prefersReducedMotion();
     initOnInteraction();
 
@@ -178,12 +181,20 @@ export function useSounds(): UseSoundsReturn {
       reducedMotion.current = e.matches;
     };
     mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
+    const syncPreference = () => {
+      enabledRef.current = getStoredEnabled();
+      setEnabled(enabledRef.current);
+    };
+    window.addEventListener(PREFERENCE_EVENT, syncPreference);
+    return () => {
+      mql.removeEventListener("change", handler);
+      window.removeEventListener(PREFERENCE_EVENT, syncPreference);
+    };
   }, []);
 
   const canPlay = useCallback((): boolean => {
-    return enabled && !reducedMotion.current;
-  }, [enabled]);
+    return enabledRef.current && !reducedMotion.current;
+  }, []);
 
   const wrap = useCallback(
     (fn: SoundFn): SoundFn =>
@@ -194,11 +205,13 @@ export function useSounds(): UseSoundsReturn {
   );
 
   const toggle = useCallback(() => {
-    setEnabled((prev) => {
-      const next = !prev;
-      localStorage.setItem(STORAGE_KEY, String(next));
-      return next;
-    });
+    const next = !enabledRef.current;
+    localStorage.setItem(STORAGE_KEY, String(next));
+    enabledRef.current = next;
+    setEnabled(next);
+    // Settings and the toast provider have separate hook instances. Keep
+    // their preferences in sync before a delayed action reports its outcome.
+    window.dispatchEvent(new Event(PREFERENCE_EVENT));
   }, []);
 
   return {

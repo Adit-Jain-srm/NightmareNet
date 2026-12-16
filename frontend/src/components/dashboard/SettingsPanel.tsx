@@ -410,7 +410,7 @@ export function SettingsPanel() {
                           toast.push({
                             title: "Connection Failed",
                             description: msg,
-                            variant: "warning",
+                            variant: "error",
                           });
                         }
                       }}
