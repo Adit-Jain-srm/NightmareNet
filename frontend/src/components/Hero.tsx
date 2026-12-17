@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, ArrowRight, Zap, LayoutDashboard } from "lucide-react";
 import Logo from "./Logo";
 import gsap from "gsap";
@@ -11,13 +11,15 @@ gsap.registerPlugin(useGSAP);
 
 const WORDS = ["Dream", "Nightmare", "Compress", "Evolve"];
 
-function useTypewriter(words: string[], speed = 100, pause = 2000) {
-  const [text, setText] = useState("");
+function useTypewriter(words: string[], enabled: boolean, speed = 100, pause = 2000) {
+  const [text, setText] = useState(words[0]);
   const [wordIdx, setWordIdx] = useState(0);
-  const [charIdx, setCharIdx] = useState(0);
+  const [charIdx, setCharIdx] = useState(words[0].length - 1);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const word = words[wordIdx];
     const timeout = deleting ? speed / 2 : speed;
 
@@ -41,9 +43,9 @@ function useTypewriter(words: string[], speed = 100, pause = 2000) {
     }, timeout);
 
     return () => clearTimeout(timer);
-  }, [charIdx, deleting, wordIdx, words, speed, pause]);
+  }, [charIdx, deleting, enabled, wordIdx, words, speed, pause]);
 
-  return text;
+  return enabled ? text : words[0];
 }
 
 const phases = [
@@ -61,20 +63,27 @@ const stats = [
 ];
 
 export default function Hero() {
-  const typedWord = useTypewriter(WORDS, 80, 2500);
+  const prefersReducedMotion = useReducedMotion() !== false;
+  const typedWord = useTypewriter(WORDS, !prefersReducedMotion, 80, 2500);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
+    if (prefersReducedMotion) return;
+
     gsap.to(".hero-orb-1", {
-      x: 30, y: -20, duration: 8, ease: "sine.inOut", repeat: -1, yoyo: true,
+      x: 18, y: -12, duration: 5, ease: "sine.inOut", repeat: 1, yoyo: true,
     });
     gsap.to(".hero-orb-2", {
-      x: -25, y: 15, duration: 10, ease: "sine.inOut", repeat: -1, yoyo: true,
+      x: -14, y: 9, duration: 5, delay: 0.15, ease: "sine.inOut", repeat: 1, yoyo: true,
     });
     gsap.to(".hero-orb-3", {
-      x: 15, y: 25, duration: 12, ease: "sine.inOut", repeat: -1, yoyo: true,
+      x: 10, y: 16, duration: 5, delay: 0.3, ease: "sine.inOut", repeat: 1, yoyo: true,
     });
-  }, { scope: containerRef });
+  }, { scope: containerRef, dependencies: [prefersReducedMotion], revertOnUpdate: true });
+
+  const entrance = (y: number) => prefersReducedMotion
+    ? { initial: false as const, animate: { y: 0, opacity: 1 } }
+    : { initial: { y, opacity: 1 }, animate: { y: 0, opacity: 1 } };
 
   return (
     <section
@@ -89,23 +98,23 @@ export default function Hero() {
 
       {/* Logo with glow */}
       <motion.div
-        initial={{ scale: 0, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        {...(prefersReducedMotion
+          ? { initial: false }
+          : { initial: { scale: 0.92, opacity: 1 }, animate: { scale: 1, opacity: 1 } })}
+        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 mb-8"
       >
         <div className="relative">
-          <Logo size="xl" showText={false} animated={true} />
-          <div className="absolute inset-0 bg-neural/15 rounded-full blur-xl animate-pulse-glow" />
+          <Logo size="xl" showText={false} animated={!prefersReducedMotion} />
+          <div className="absolute inset-0 bg-neural/15 rounded-full blur-xl" />
         </div>
       </motion.div>
 
       {/* Title */}
       <motion.h1
         id="hero-heading"
-        initial={{ y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+        {...entrance(24)}
+        transition={{ duration: 0.65, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 text-5xl md:text-7xl lg:text-8xl font-black text-center tracking-[-0.04em] leading-[0.9]"
       >
         <span className="text-gradient-dream">Nightmare</span>
@@ -114,9 +123,8 @@ export default function Hero() {
 
       {/* Subtitle with typewriter */}
       <motion.div
-        initial={{ y: 30, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.7, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        {...entrance(20)}
+        transition={{ duration: 0.65, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 mt-6 text-center"
       >
         <p className="text-lg md:text-xl text-text-dim max-w-2xl leading-relaxed">
@@ -134,9 +142,8 @@ export default function Hero() {
 
       {/* CTA Buttons */}
       <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.6, delay: 0.55 }}
+        {...entrance(16)}
+        transition={{ duration: 0.55, delay: 0.24 }}
         className="relative z-10 mt-10 flex flex-wrap items-center justify-center gap-4"
       >
         <a href="/dashboard" className="btn-primary">
@@ -155,17 +162,17 @@ export default function Hero() {
 
       {/* Phase pills */}
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.8, duration: 0.8 }}
+        {...entrance(0)}
+        transition={{ delay: 0.32, duration: 0.6 }}
         className="relative z-10 mt-14 flex flex-wrap justify-center gap-2.5"
       >
         {phases.map((phase, i) => (
           <motion.span
             key={phase.label}
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.9 + i * 0.08, type: "spring", stiffness: 400, damping: 20 }}
+            {...(prefersReducedMotion
+              ? { initial: false }
+              : { initial: { scale: 0.85, opacity: 1 }, animate: { scale: 1, opacity: 1 } })}
+            transition={{ delay: 0.36 + i * 0.04, type: "spring", stiffness: 400, damping: 20 }}
             className={`px-4 py-1.5 rounded-full text-xs font-mono font-semibold ${phase.color} ${phase.bg} border ${phase.border} cursor-default`}
           >
             {phase.label}
@@ -175,9 +182,8 @@ export default function Hero() {
 
       {/* Stats row */}
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1.2, duration: 0.6 }}
+        {...entrance(12)}
+        transition={{ delay: 0.4, duration: 0.55 }}
         className="relative z-10 mt-16 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-2xl w-full"
       >
         {stats.map((stat) => (
@@ -197,10 +203,11 @@ export default function Hero() {
 
       {/* Scroll indicator */}
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.6 }}
-        aria-hidden="true" className="absolute bottom-8 z-10 flex flex-col items-center gap-2 animate-smooth-bounce"
+        {...(prefersReducedMotion
+          ? { initial: false }
+          : { initial: { opacity: 1 }, animate: { opacity: 1 } })}
+        transition={{ delay: 0.55, duration: 0.5 }}
+        aria-hidden="true" className={`absolute bottom-8 z-10 flex flex-col items-center gap-2 ${prefersReducedMotion ? "" : "hero-scroll-hint"}`}
       >
         <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">
           Scroll
