@@ -111,6 +111,22 @@ class ExperimentEmbedder:
             return np.asarray(vector, dtype=np.float32)
         return self._hash_embedding(text)
 
+    def embed_texts(self, texts: List[str]) -> np.ndarray:
+        """Embed a batch of texts in input order.
+
+        The sentence-transformers path encodes the entire nonempty batch in a
+        single call. When no model is available, each text uses the same
+        deterministic hashing fallback as :meth:`embed_text`.
+        """
+        if not texts:
+            return np.empty((0, self.dimension), dtype=np.float32)
+
+        model = self._load_model()
+        if model is not None:
+            vectors = model.encode(texts, normalize_embeddings=True)
+            return np.asarray(vectors, dtype=np.float32)
+        return np.stack([self._hash_embedding(text) for text in texts])
+
     def serialize_run(self, run: ExperimentDocument) -> str:
         sections = [
             f"run_id: {run.run_id}",
