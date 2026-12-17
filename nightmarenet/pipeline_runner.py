@@ -215,7 +215,17 @@ class PipelineRunner:
         logger.info("Pipeline %s cancellation requested.", self.id)
 
     def status(self) -> dict:
-        """Return the current pipeline metrics and metadata as a dict."""
+        """Return the pipeline metrics snapshot with runner metadata.
+
+        Returns:
+            A dictionary from :meth:`PipelineMetrics.to_dict` with ``run_id``,
+            ``tags``, ``is_running``, ``start_time``, and ``last_heartbeat``
+            added. ``is_running`` reflects the runner thread state; the
+            timestamps are Unix seconds since the epoch, or ``None`` until
+            :meth:`start` initializes them.
+            See :file:`docs/development/pipeline-metrics.md` for the base
+            metrics fields and their serialization contract.
+        """
         data = self.pipeline.metrics.to_dict()
         data["run_id"] = self.id
         data["tags"] = self.tags

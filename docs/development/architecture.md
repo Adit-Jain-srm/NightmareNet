@@ -120,5 +120,6 @@ The hosted server (`nightmarenet_server/`) adds authentication, a multi-tenant d
 
 - [Adding Distortions](adding-distortions.md) — extend the distortion registry.
 - [Adding Metrics](adding-metrics.md) — extend the evaluator.
+- [Pipeline Metrics Serialization](pipeline-metrics.md) — fields, units, and the status dictionary contract.
 - [Local Stack](local-stack.md) — run the API + frontend locally.
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — the OSS/hosted boundary and entry points.
