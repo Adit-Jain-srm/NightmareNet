@@ -67,6 +67,17 @@ class PipelineMetrics:
     per_cycle_metrics: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        """Return the public dictionary snapshot of the current pipeline metrics.
+
+        The returned keys and their meanings are part of the serialization
+        contract. See :file:`docs/development/pipeline-metrics.md` for the
+        field definitions and a representative JSON artifact.
+
+        Returns:
+            A JSON-compatible dictionary containing status, progress, training
+            history, per-cycle metrics, error state, and report availability.
+            Progress is rounded to two decimal places and ETA seconds to one.
+        """
         return {
             "status": self.status.value,
             "current_cycle": self.current_cycle,
