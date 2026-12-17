@@ -114,7 +114,7 @@ See [Adding Metrics](adding-metrics.md) for how to extend this dispatch.
 
 ## Server architecture
 
-The hosted server (`nightmarenet_server/`) adds authentication, a multi-tenant database, Celery workers, and semantic experiment search on top of the OSS API. It is documented separately in [`docs/development/local-stack.md`](local-stack.md); the deployment topology and OSS/hosted split are described in [`docs/architecture/`](../architecture/).
+The hosted server (`nightmarenet_server/`) adds authentication, a multi-tenant database, Celery workers, and semantic experiment search on top of the OSS API. It is documented separately in [`docs/development/local-stack.md`](local-stack.md); hosted-only HTTP routes and the WebSocket event contract are listed in the [hosted and WebSocket API guide](../api/hosted-and-websocket.md). The deployment topology and OSS/hosted split are described in [`docs/architecture/`](../architecture/).
 
 ## Related Documentation
 
