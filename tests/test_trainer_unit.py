@@ -105,6 +105,36 @@ class TestTrainerUnit(unittest.TestCase):
         self.assertFalse(trainer.use_amp)
         self.assertIsNotNone(trainer.optimizer)
 
+    @mock.patch("nightmarenet.training.trainer.AutoTokenizer.from_pretrained")
+    @mock.patch("nightmarenet.training.trainer.AutoModelForSequenceClassification.from_pretrained")
+    def test_pretrained_model_and_tokenizer_use_configured_revision(
+        self, mock_model_load, mock_tokenizer_load
+    ):
+        model = DummyModel()
+        tokenizer = mock.Mock()
+        tokenizer.pad_token = "[PAD]"
+        mock_model_load.return_value = model
+        mock_tokenizer_load.return_value = tokenizer
+        config = {
+            **self.config,
+            "model": {
+                "type": "seq_classification",
+                "name": "example/model",
+                "revision": "model-commit",
+                "device": "cpu",
+                "num_labels": 2,
+            },
+        }
+
+        Trainer(config=config)
+
+        mock_model_load.assert_called_once_with(
+            "example/model", num_labels=2, revision="model-commit"
+        )
+        mock_tokenizer_load.assert_called_once_with(
+            "example/model", revision="model-commit"
+        )
+
     def test_vision_wrapper(self):
         base = nn.Linear(5, 2)
         wrapper = VisionModelWrapper(base)

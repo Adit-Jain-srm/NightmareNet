@@ -201,6 +201,7 @@ class Pipeline:
         text_content: Optional[str] = None,
         hf_dataset: Optional[str] = None,
         hf_subset: Optional[str] = None,
+        hf_revision: Optional[str] = None,
     ) -> None:
         """Load data from one of the supported sources.
 
@@ -219,6 +220,7 @@ class Pipeline:
                 text_content=text_content,
                 hf_dataset=hf_dataset,
                 hf_subset=hf_subset,
+                hf_revision=hf_revision,
             ).execute(self._context)
         except ValueError as exc:
             self._fail(f"Ingestion failed: {exc}")
@@ -416,6 +418,7 @@ class Pipeline:
         text_content: Optional[str] = None,
         hf_dataset: Optional[str] = None,
         hf_subset: Optional[str] = None,
+        hf_revision: Optional[str] = None,
         export_dir: Optional[str] = None,
     ) -> dict:
         """Execute the full pipeline end-to-end.
@@ -451,6 +454,7 @@ class Pipeline:
             text_content=text_content,
             hf_dataset=hf_dataset,
             hf_subset=hf_subset,
+            hf_revision=hf_revision,
         )
 
         self.optimize()

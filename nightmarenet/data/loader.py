@@ -32,6 +32,7 @@ class DatasetWrapper:
         text_column: Name of the column containing text data.
         max_samples: Optional limit on the number of samples to load.
         seed: Random seed for reproducibility.
+        revision: Optional Hugging Face Hub commit, tag, or branch to load.
     """
 
     def __init__(
@@ -42,6 +43,7 @@ class DatasetWrapper:
         max_samples: Optional[int] = None,
         seed: int = 42,
         streaming: bool = False,
+        revision: Optional[str] = None,
     ) -> None:
         self.dataset_name = dataset_name
         self.subset = subset
@@ -49,6 +51,7 @@ class DatasetWrapper:
         self.max_samples = max_samples
         self.seed = seed
         self.streaming = streaming
+        self.revision = revision
 
         self._train_dataset: Any = None
         self._test_dataset: Any = None
@@ -69,6 +72,8 @@ class DatasetWrapper:
             kwargs["name"] = self.subset
         if self.streaming:
             kwargs["streaming"] = True
+        if self.revision:
+            kwargs["revision"] = self.revision
 
         try:
             if self.dataset_name == "glue":
@@ -77,6 +82,8 @@ class DatasetWrapper:
                 try:
                     raw = load_dataset(**kwargs)
                 except Exception:
+                    if self.revision:
+                        raise
                     kwargs["path"] = "glue"
                     raw = load_dataset(**kwargs)
             else:
@@ -319,6 +326,7 @@ def load_from_config(config: dict[str, Any]) -> Any:
         max_samples=dataset_config.get("max_samples"),
         seed=config.get("seed", 42),
         streaming=dataset_config.get("streaming", False),
+        revision=dataset_config.get("revision"),
     ).load()
 
 

@@ -138,6 +138,7 @@ class DataIngestor:
         dataset_name: str,
         subset: Optional[str] = None,
         streaming: bool = False,
+        revision: Optional[str] = None,
     ) -> Dataset:
         """Load a dataset from HuggingFace Hub.
 
@@ -148,6 +149,7 @@ class DataIngestor:
             dataset_name: HuggingFace dataset name (e.g. ``"wikitext"``).
             subset: Optional subset (e.g. ``"wikitext-2-raw-v1"``).
             streaming: Whether to use streaming mode.
+            revision: Optional Hugging Face Hub commit, tag, or branch to load.
 
         Returns:
             Dataset with a ``text`` column.
@@ -159,6 +161,7 @@ class DataIngestor:
             max_samples=self.max_samples,
             seed=self.seed,
             streaming=streaming,
+            revision=revision,
         ).load()
         if streaming:
             return wrapper.train_data

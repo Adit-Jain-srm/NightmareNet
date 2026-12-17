@@ -88,7 +88,13 @@ def cmd_train(args: argparse.Namespace) -> int:
                 status.update(f"[cyan][{phase}][/cyan] {msg}")
                 logger.info("[%s] %s", phase, msg)
             pipeline.on_event = on_event_rich
-            pipeline.run()
+            dataset_config = config.get("dataset", {})
+            pipeline.run(
+                hf_dataset=dataset_config.get("name"),
+                hf_subset=dataset_config.get("config") or dataset_config.get("subset"),
+                hf_revision=dataset_config.get("revision"),
+                export_dir=args.output,
+            )
     except KeyboardInterrupt:
         console.print("[yellow]Training interrupted. Saving checkpoint...[/yellow]")
         return 130
@@ -99,9 +105,7 @@ def cmd_train(args: argparse.Namespace) -> int:
     console.print(f"  Status: {metrics.status}")
 
     if args.output:
-        output_dir = Path(args.output)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        logger.info("  Output: %s", output_dir)
+        logger.info("  Exported model: %s", args.output)
 
     return 0
 

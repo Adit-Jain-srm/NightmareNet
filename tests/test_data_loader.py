@@ -79,6 +79,7 @@ class TestDataLoaderUnit(unittest.TestCase):
             "dataset": {
                 "name": "wikitext",
                 "config": "wikitext-2-raw-v1",
+                "revision": "dataset-commit",
                 "text_column": "text",
             },
             "seed": 42,
@@ -88,6 +89,7 @@ class TestDataLoaderUnit(unittest.TestCase):
         self.assertIsInstance(wrapper, DatasetWrapper)
         self.assertEqual(len(wrapper.get_texts("train")), 3)
         self.assertEqual(len(wrapper.get_texts("test")), 1)
+        self.assertEqual(mock_load_dataset.call_args.kwargs["revision"], "dataset-commit")
 
     @mock.patch("torchvision.datasets.CIFAR10")
     def test_load_from_config_vision_cifar10(self, mock_cifar10):
@@ -264,6 +266,23 @@ class TestDataLoaderUnit(unittest.TestCase):
         wrapper = DatasetWrapper(dataset_name="glue", subset="sst2", text_column="text").load()
         self.assertEqual(len(wrapper.train_data), 1)
         self.assertEqual(len(wrapper.test_data), 1)
+
+    @mock.patch("nightmarenet.data.loader.load_dataset")
+    def test_glue_revision_does_not_fall_back_to_unpinned_alias(self, mock_load_dataset):
+        mock_load_dataset.side_effect = RuntimeError("revision unavailable")
+        wrapper = DatasetWrapper(
+            dataset_name="glue",
+            subset="sst2",
+            text_column="sentence",
+            revision="pinned-commit",
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "revision unavailable"):
+            wrapper.load()
+
+        mock_load_dataset.assert_called_once_with(
+            path="nyu-mll/glue", name="sst2", revision="pinned-commit"
+        )
 
     @mock.patch("nightmarenet.data.loader.load_dataset")
     def test_load_dataset_failure_raises_runtime_error(self, mock_load_dataset):
