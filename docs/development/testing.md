@@ -79,6 +79,38 @@ pytest --cov=nightmarenet --cov-report=xml
 
 CI uploads `coverage.xml` to Codecov on the Python 3.12 job.
 
+## Opt-in API badge latency benchmark
+
+The fixed-score and latest-history SVG routes can be measured over local HTTP
+without adding a timing threshold to ordinary correctness tests or CI. Install
+the API dependencies, then run from the repository root:
+
+```bash
+python scripts/benchmark_badge_latency.py --history-size 1000 --warmup 20 --requests 200
+```
+
+The script starts Uvicorn bound only to `127.0.0.1`, seeds an isolated temporary
+run directory, and removes it when the benchmark exits. At the default history
+size of 100, fixtures contain 80 completed runs and 20 in-progress runs; at
+least one run of each status is included for any supported size. Each route
+receives the configured warm-up count followed by the measured count, using a
+persistent HTTP/1.1 connection. The report includes the history and request
+counts, Python/platform details, and
+interpolated p50, p95, and p99 request latency for both routes. It also marks
+whether each p95 result falls within the 10 ms target. Correctness, SVG format,
+and `Cache-Control: public, max-age=300` are checked outside the timed interval
+for every response. Results are machine-specific; use the reported load and
+environment when comparing runs. The benchmark is deliberately opt-in and
+does not assert that a machine must meet the latency target.
+
+A development sample on Windows 11 with Python 3.13.15 used 100 history
+records (80 completed, 20 in progress), 5 warm-up requests per route, and 30
+measured requests per route. The measured p50 / p95 / p99 latencies were
+7.848 / 33.603 / 45.487 ms for the fixed-score route and 192.602 / 780.896 /
+811.685 ms for the latest-history route. Both p95 values exceeded the 10 ms
+target on that machine; rerun the command on the environment being evaluated
+for a current measurement.
+
 ## Selecting tests
 
 ```bash
