@@ -29,12 +29,14 @@ class IngestPhase(Phase):
         text_content: Optional[str] = None,
         hf_dataset: Optional[str] = None,
         hf_subset: Optional[str] = None,
+        hf_revision: Optional[str] = None,
     ) -> None:
         self.urls = urls
         self.file_path = file_path
         self.text_content = text_content
         self.hf_dataset = hf_dataset
         self.hf_subset = hf_subset
+        self.hf_revision = hf_revision
 
     def execute(self, context: PipelineContext) -> PhaseResult:
         dataset_cfg = context.config.get("dataset", {})
@@ -75,7 +77,9 @@ class IngestPhase(Phase):
                     context.dataset = ingestor.from_text_content(self.text_content)
                 elif self.hf_dataset:
                     context.dataset = ingestor.from_huggingface(
-                        self.hf_dataset, subset=self.hf_subset
+                        self.hf_dataset,
+                        subset=self.hf_subset,
+                        revision=self.hf_revision,
                     )
                 else:
                     raise ValueError(

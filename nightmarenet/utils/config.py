@@ -55,6 +55,7 @@ def _find_closest_key(key: str, candidates: list[str], max_distance: int = 2) ->
 DEFAULT_CONFIG: dict[str, Any] = {
     "model": {
         "name": "gpt2",
+        "revision": None,
         "type": "causal_lm",
         "num_labels": 2,
         "max_length": 128,
@@ -62,6 +63,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "dataset": {
         "name": "wikitext",
+        "revision": None,
         "subset": "wikitext-2-raw-v1",
         "text_column": "text",
         "max_samples": None,
@@ -156,11 +158,13 @@ _MAX_PRUNING_RATIO = 1.0 - 1e-4
 
 _SCHEMA: dict[str, tuple] = {
     "model.name": (str, None, None, True),
+    "model.revision": (str, None, None, False),
     "model.type": (str, None, None, True),
     "model.num_labels": (int, 1, 10000, False),
     "model.max_length": (int, 1, 8192, False),
     "model.device": (str, None, None, True),
     "dataset.name": (str, None, None, True),
+    "dataset.revision": (str, None, None, False),
     "dataset.text_column": (str, None, None, False),
     "dataset.streaming": (bool, None, None, False),
     "training.wake_epochs": (int, 0, 1000, True),

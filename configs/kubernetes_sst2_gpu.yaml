@@ -1,0 +1,48 @@
+# Optional single-cycle SST-2 GPU run for docs/tutorials/kubernetes-gpu-job.md.
+# Model and dataset commits are explicit so a rerun resolves the same inputs.
+model:
+  name: distilbert/distilbert-base-uncased
+  revision: 12040accade4e8a0f71eabdb258fecc2e7e948be
+  type: seq_classification
+  num_labels: 2
+  max_length: 128
+  device: cuda
+
+dataset:
+  name: glue
+  config: sst2
+  revision: c825466d6bf6d570af32b1457f7c903949e239b9
+  text_column: sentence
+  label_column: label
+  max_samples: 4000
+
+training:
+  wake_epochs: 1
+  dream_epochs: 0
+  nightmare_epochs: 0
+  compression_rounds: 0
+  num_cycles: 1
+  batch_size: 8
+  learning_rate: 3.0e-5
+  gradient_accumulation_steps: 1
+  gradient_checkpointing: true
+  use_amp: true
+  checkpoint_dir: /results/checkpoints
+
+distortion:
+  dream_strength: 0.0
+  nightmare_strength: 0.0
+
+compression:
+  pruning_ratio: 0.0
+  finetune_after_prune: false
+
+evaluation:
+  output_dir: /results
+  robustness_strengths: [0.1, 0.3, 0.5]
+
+tracking:
+  backend: none
+  compliance_report: true
+
+seed: 42

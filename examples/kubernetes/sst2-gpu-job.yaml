@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nightmarenet-results
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nightmarenet-sst2-gpu
+  labels:
+    app: nightmarenet-sst2-gpu
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: nightmarenet-sst2-gpu
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        accelerator: nvidia
+      containers:
+        - name: train
+          image: ghcr.io/<your-org>/nightmarenet-gpu:<source-commit>
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-lc"]
+          args:
+            - |
+              set -euo pipefail
+              cp /config/kubernetes_sst2_gpu.yaml /results/run-config.yaml
+              python -c 'import json, platform, sys, torch; print(json.dumps({"python_version": sys.version.split()[0], "pytorch_version": torch.__version__, "cuda_runtime": torch.version.cuda, "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None, "platform": platform.platform()}, indent=2))' \
+                | tee /results/runtime.json
+              nvidia-smi --query-gpu=name,driver_version --format=csv,noheader \
+                | tee /results/nvidia-smi.csv
+              nightmarenet train \
+                --config /config/kubernetes_sst2_gpu.yaml \
+                --output /results/model \
+                2>&1 | tee /results/training.log
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: results
+              mountPath: /results
+            - name: hf-cache
+              mountPath: /cache
+      volumes:
+        - name: config
+          configMap:
+            name: nightmarenet-sst2-config
+        - name: results
+          persistentVolumeClaim:
+            claimName: nightmarenet-results
+        - name: hf-cache
+          emptyDir: {}
