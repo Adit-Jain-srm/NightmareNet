@@ -26,18 +26,23 @@ def _bootstrap_ci(
     n_bootstrap: int = 10000,
     alpha: float = 0.05,
     seed: int = 42,
+    estimand: str = "mean_paired_difference",
+    resampling_unit: str = "observation",
 ) -> dict[str, Any]:
     """Compute bootstrap confidence interval for paired differences.
 
     Args:
-        baseline: List of baseline metric values (e.g., per-strength scores).
+        baseline: List of baseline metric values.
         trained: List of trained metric values (same length as baseline).
         n_bootstrap: Number of bootstrap samples.
         alpha: Significance level for CI (default 0.05 for 95% CI).
         seed: Random seed for reproducibility (default 42).
+        estimand: Human-readable description of the quantity being estimated.
+        resampling_unit: Unit of independent replication resampled (e.g. "seed", "example").
 
     Returns:
-        Dict with delta_mean, ci_lower, ci_upper, p_value, and significant flag.
+        Dict with delta_mean, ci_lower, ci_upper, p_value, significant flag,
+        and provenance metadata (estimand, resampling_unit, sample_size).
     """
     if len(baseline) != len(trained) or len(baseline) < 2:
         return {
@@ -46,11 +51,15 @@ def _bootstrap_ci(
             "ci_upper": 0.0,
             "p_value": 1.0,
             "significant": False,
+            "inferential": False,
             "method": "insufficient_data",
+            "estimand": estimand,
+            "resampling_unit": resampling_unit,
+            "sample_size": len(baseline) if len(baseline) == len(trained) else 0,
         }
 
-    baseline_arr = np.array(baseline)
-    trained_arr = np.array(trained)
+    baseline_arr = np.array(baseline, dtype=float)
+    trained_arr = np.array(trained, dtype=float)
     deltas = trained_arr - baseline_arr
     delta_mean = float(np.mean(deltas))
 
@@ -82,8 +91,171 @@ def _bootstrap_ci(
         "ci_upper": ci_upper,
         "p_value": p_value,
         "significant": significant,
+        "inferential": True,
         "method": "bootstrap_ci",
         "alpha": alpha,
+        "estimand": estimand,
+        "resampling_unit": resampling_unit,
+        "sample_size": n,
+    }
+
+
+def _summarize_example_grid(
+    values: list[float],
+    strengths: list[float] | None = None,
+) -> float:
+    """Summarize one example's scores across a strength grid.
+
+    Duplicate strength entries are averaged together so repeating a strength
+    adds no extra weight or independent evidence.
+    """
+    arr = np.asarray(values, dtype=float)
+    if strengths is None or len(strengths) != len(values):
+        return float(np.mean(arr))
+
+    # Group by unique strength value (sorted) and average duplicates.
+    grouped: dict[float, list[float]] = {}
+    for s, v in zip(strengths, arr):
+        grouped.setdefault(float(s), []).append(float(v))
+
+    unique_strengths = sorted(grouped.keys())
+    averaged_scores = [float(np.mean(grouped[s])) for s in unique_strengths]
+
+    if len(unique_strengths) < 2:
+        return averaged_scores[0]
+
+    span = unique_strengths[-1] - unique_strengths[0]
+    if span <= 0.0:
+        return float(np.mean(averaged_scores))
+
+    _trapz_fn = getattr(np, "trapezoid", None)
+    if _trapz_fn is None:
+        _trapz_fn = np.trapz  # type: ignore[attr-defined]
+    return float(_trapz_fn(averaged_scores, unique_strengths) / span)
+
+
+def _estimate_robustness_uncertainty(
+    baseline: dict[str, Any],
+    trained: dict[str, Any],
+    *,
+    n_bootstrap: int = 10000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> dict[str, Any] | None:
+    """Estimate robustness comparison uncertainty from a valid replication unit.
+
+    Precedence:
+      1. Paired training run seeds (`per_seed_scores`: {seed: score}).
+      2. Paired held-out example IDs resampled jointly across the strength grid
+         (`per_example_scores`: {example_id: [score_at_strength, ...]}).
+      3. Descriptive-only summary when only aggregate per-strength scores exist
+         (no inferential CI, p-value, or significance verdict).
+
+    Returns None when neither paired nor aggregate robustness scores are present.
+    """
+    # 1. Run-to-run uncertainty across paired seeds.
+    bl_seeds = baseline.get("per_seed_scores")
+    tr_seeds = trained.get("per_seed_scores")
+    if isinstance(bl_seeds, dict) and isinstance(tr_seeds, dict):
+        matched_seeds = sorted(
+            (set(bl_seeds.keys()) & set(tr_seeds.keys())),
+            key=str,
+        )
+        bl_vals = [float(bl_seeds[s]) for s in matched_seeds]
+        tr_vals = [float(tr_seeds[s]) for s in matched_seeds]
+        return _bootstrap_ci(
+            bl_vals,
+            tr_vals,
+            n_bootstrap=n_bootstrap,
+            alpha=alpha,
+            seed=seed,
+            estimand="mean_delta_robustness_per_seed",
+            resampling_unit="seed",
+        )
+
+    # 2. Within-run uncertainty by resampling matched example IDs jointly across strengths.
+    bl_examples = baseline.get("per_example_scores")
+    tr_examples = trained.get("per_example_scores")
+    if isinstance(bl_examples, dict) and isinstance(tr_examples, dict):
+        matched_ids = sorted(
+            (set(bl_examples.keys()) & set(tr_examples.keys())),
+            key=str,
+        )
+        bl_strengths = baseline.get("strengths")
+        tr_strengths = trained.get("strengths")
+        bl_vals = []
+        tr_vals = []
+        for ex_id in matched_ids:
+            bl_row = bl_examples[ex_id]
+            tr_row = tr_examples[ex_id]
+            if not bl_row or not tr_row:
+                continue
+            bl_vals.append(_summarize_example_grid(bl_row, bl_strengths))
+            tr_vals.append(_summarize_example_grid(tr_row, tr_strengths))
+
+        uses_auc = (
+            bl_strengths is not None
+            and tr_strengths is not None
+            and len(set(float(s) for s in bl_strengths)) >= 2
+            and len(set(float(s) for s in tr_strengths)) >= 2
+        )
+        estimand = (
+            "delta_normalized_auc_robustness_per_example"
+            if uses_auc
+            else "mean_delta_robustness_per_example"
+        )
+        return _bootstrap_ci(
+            bl_vals,
+            tr_vals,
+            n_bootstrap=n_bootstrap,
+            alpha=alpha,
+            seed=seed,
+            estimand=estimand,
+            resampling_unit="example",
+        )
+
+    # 3. Aggregate-only fallback: strengths reuse examples, so suppress inference.
+    if "accuracies" in baseline:
+        baseline_scores = baseline.get("accuracies", [])
+        trained_scores = trained.get("accuracies", [])
+    else:
+        baseline_perplexities = baseline.get("perplexities", [])
+        trained_perplexities = trained.get("perplexities", [])
+        baseline_scores = (
+            [1.0 / max(p, 1e-8) for p in baseline_perplexities] if baseline_perplexities else []
+        )
+        trained_scores = (
+            [1.0 / max(p, 1e-8) for p in trained_perplexities] if trained_perplexities else []
+        )
+
+    if not baseline_scores or not trained_scores:
+        return None
+
+    delta_mean = (
+        float(
+            np.mean(
+                np.asarray(trained_scores, dtype=float) - np.asarray(baseline_scores, dtype=float)
+            )
+        )
+        if len(baseline_scores) == len(trained_scores)
+        else 0.0
+    )
+    return {
+        "delta_mean": delta_mean,
+        "ci_lower": None,
+        "ci_upper": None,
+        "p_value": None,
+        "significant": False,
+        "inferential": False,
+        "method": "descriptive_only",
+        "estimand": "mean_delta_across_strengths",
+        "resampling_unit": "none",
+        "sample_size": 0,
+        "n_strengths": len(baseline_scores) if len(baseline_scores) == len(trained_scores) else 0,
+        "reason": (
+            "Only aggregate per-strength scores are available; strengths reuse "
+            "examples and are not independent observations."
+        ),
     }
 
 
