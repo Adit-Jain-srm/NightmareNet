@@ -429,3 +429,191 @@ class TestEvaluatorCalibration:
         assert results["optimal_temperature"] == 1.0
         # Since no temperature scaling is performed, ECE before and after must be exactly equal
         assert results["ece_before"] == results["ece_after"]
+
+
+class TestRobustnessUncertainty:
+    """Regression and unit tests for paired robustness uncertainty (issue #828)."""
+
+    def test_aggregate_only_scores_suppress_inferential_significance(self, tmp_path: Path):
+        """Regression test: aggregate per-strength scores must not be treated as
+        independent observations (previously returned bootstrap_ci / significant=True)."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        baseline_results = {
+            "label": "baseline",
+            "robustness": {
+                "strengths": [0.1, 0.3, 0.5, 0.7],
+                "accuracies": [0.50, 0.40, 0.30, 0.20],
+                "auc_robustness": 0.21,
+            },
+        }
+        trained_results = {
+            "label": "trained",
+            "robustness": {
+                "strengths": [0.1, 0.3, 0.5, 0.7],
+                "accuracies": [0.80, 0.70, 0.60, 0.50],
+                "auc_robustness": 0.39,
+            },
+        }
+
+        comparison = evaluator.compare(baseline_results, trained_results)
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "descriptive_only"
+        assert sig["inferential"] is False
+        assert sig["significant"] is False
+        assert sig["ci_lower"] is None
+        assert sig["ci_upper"] is None
+        assert sig["p_value"] is None
+        assert sig["estimand"] == "mean_delta_across_strengths"
+        assert sig["resampling_unit"] == "none"
+        assert sig["sample_size"] == 0
+        assert sig["n_strengths"] == 4
+        assert sig["delta_mean"] == pytest.approx(0.30)
+
+        report = evaluator.generate_report(comparison)
+        assert "Descriptive Only" in report
+        assert "statistically significant" not in report
+        assert "p-value" not in report
+
+    def test_duplicating_strength_does_not_create_independent_evidence(self, tmp_path: Path):
+        """When strengths share repeated per-example predictions, duplicating a
+        strength must not change sample_size, CI, p-value, or significance."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+
+        bl_ex_base = {
+            "ex_0": [0.40, 0.40],
+            "ex_1": [0.50, 0.50],
+            "ex_2": [0.35, 0.35],
+            "ex_3": [0.45, 0.45],
+            "ex_4": [0.55, 0.55],
+        }
+        tr_ex_base = {
+            "ex_0": [0.60, 0.60],
+            "ex_1": [0.75, 0.75],
+            "ex_2": [0.50, 0.50],
+            "ex_3": [0.70, 0.70],
+            "ex_4": [0.80, 0.80],
+        }
+
+        # Duplicate strength 0.2 and also add a third strength 0.8 with identical predictions.
+        bl_ex_dup = {k: [v[0], v[0], v[1]] for k, v in bl_ex_base.items()}
+        tr_ex_dup = {k: [v[0], v[0], v[1]] for k, v in tr_ex_base.items()}
+
+        comp_base = evaluator.compare(
+            {"robustness": {"strengths": [0.2, 0.5], "per_example_scores": bl_ex_base}},
+            {"robustness": {"strengths": [0.2, 0.5], "per_example_scores": tr_ex_base}},
+        )
+        comp_dup = evaluator.compare(
+            {"robustness": {"strengths": [0.2, 0.2, 0.5], "per_example_scores": bl_ex_dup}},
+            {"robustness": {"strengths": [0.2, 0.2, 0.5], "per_example_scores": tr_ex_dup}},
+        )
+        comp_extra = evaluator.compare(
+            {"robustness": {"strengths": [0.2, 0.5, 0.8], "per_example_scores": bl_ex_dup}},
+            {"robustness": {"strengths": [0.2, 0.5, 0.8], "per_example_scores": tr_ex_dup}},
+        )
+
+        sig_base = comp_base["metrics"]["robustness"]["significance"]
+        sig_dup = comp_dup["metrics"]["robustness"]["significance"]
+        sig_extra = comp_extra["metrics"]["robustness"]["significance"]
+
+        for sig in (sig_base, sig_dup, sig_extra):
+            assert sig["method"] == "bootstrap_ci"
+            assert sig["inferential"] is True
+            assert sig["resampling_unit"] == "example"
+            assert sig["sample_size"] == 5
+            assert sig["estimand"] == "delta_normalized_auc_robustness_per_example"
+
+        assert sig_dup["delta_mean"] == pytest.approx(sig_base["delta_mean"])
+        assert sig_dup["ci_lower"] == pytest.approx(sig_base["ci_lower"])
+        assert sig_dup["ci_upper"] == pytest.approx(sig_base["ci_upper"])
+        assert sig_dup["p_value"] == pytest.approx(sig_base["p_value"])
+        assert sig_dup["significant"] is sig_base["significant"]
+
+        assert sig_extra["delta_mean"] == pytest.approx(sig_base["delta_mean"])
+        assert sig_extra["ci_lower"] == pytest.approx(sig_base["ci_lower"])
+        assert sig_extra["ci_upper"] == pytest.approx(sig_base["ci_upper"])
+        assert sig_extra["p_value"] == pytest.approx(sig_base["p_value"])
+
+    def test_paired_examples_uses_matched_ids_only(self, tmp_path: Path):
+        """Only held-out example IDs present in both baseline and trained enter n."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        comparison = evaluator.compare(
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.5],
+                    "per_example_scores": {
+                        "a": [0.2, 0.1],
+                        "b": [0.3, 0.2],
+                        "c": [0.4, 0.3],
+                        "only_bl": [0.9, 0.9],
+                    },
+                }
+            },
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.5],
+                    "per_example_scores": {
+                        "a": [0.5, 0.4],
+                        "b": [0.6, 0.5],
+                        "c": [0.7, 0.55],
+                        "only_tr": [0.0, 0.0],
+                    },
+                }
+            },
+        )
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "bootstrap_ci"
+        assert sig["resampling_unit"] == "example"
+        assert sig["sample_size"] == 3
+        assert sig["inferential"] is True
+
+    def test_paired_seeds_uncertainty_and_precedence(self, tmp_path: Path):
+        """Paired seeds produce run-to-run uncertainty and record provenance."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        comparison = evaluator.compare(
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.5],
+                    "accuracies": [0.4, 0.2],
+                    "auc_robustness": 0.12,
+                    "per_seed_scores": {1: 0.40, 2: 0.42, 3: 0.39, 4: 0.41, "unmatched": 0.99},
+                }
+            },
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.5],
+                    "accuracies": [0.7, 0.5],
+                    "auc_robustness": 0.24,
+                    "per_seed_scores": {1: 0.65, 2: 0.68, 3: 0.62, 4: 0.67},
+                }
+            },
+        )
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "bootstrap_ci"
+        assert sig["inferential"] is True
+        assert sig["resampling_unit"] == "seed"
+        assert sig["estimand"] == "mean_delta_robustness_per_seed"
+        assert sig["sample_size"] == 4
+        assert sig["significant"] is True
+        assert sig["ci_lower"] > 0
+
+        report = evaluator.generate_report(comparison)
+        assert "Estimand: mean_delta_robustness_per_seed" in report
+        assert "Resampling unit: seed (n=4)" in report
+
+    def test_paired_seeds_single_seed_insufficient_data(self, tmp_path: Path):
+        """A single matched seed cannot yield inferential significance."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        comparison = evaluator.compare(
+            {"robustness": {"per_seed_scores": {42: 0.5}}},
+            {"robustness": {"per_seed_scores": {42: 0.7}}},
+        )
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "insufficient_data"
+        assert sig["inferential"] is False
+        assert sig["significant"] is False
+        assert sig["resampling_unit"] == "seed"
+        assert sig["sample_size"] == 1
