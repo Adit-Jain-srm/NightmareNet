@@ -6,6 +6,48 @@ import { Panel } from "./Panel";
 import { Badge } from "@/components/ui/Badge";
 import { IconLayers } from "./icons";
 import { PipelineGraph } from "./PipelineGraph";
+import { CycleMetricsChart, type RunCycleSeries } from "./CycleMetricsChart";
+
+const DEMO_RUNS: RunCycleSeries[] = [
+  {
+    runId: "demo-run-a",
+    label: "demo-wikitext-v3",
+    metricName: "Robustness AUC",
+    unit: "score",
+    sourceUrl: "/api/v1/pipelines/demo-run-a/report",
+    sourceLabel: "demo-run-a/report",
+    isDemo: true,
+    points: [
+      { cycle: 1, value: 0.52, phase: "wake" },
+      { cycle: 2, value: 0.61, phase: "dream" },
+      { cycle: 3, value: null, phase: "nightmare" },
+      { cycle: 4, value: 0.74, phase: "compress" },
+      { cycle: 5, value: 0.79, phase: "compress", provisional: true },
+    ],
+  },
+  {
+    runId: "demo-run-b",
+    label: "demo-agnews-baseline",
+    metricName: "Robustness AUC",
+    unit: "score",
+    sourceUrl: "/api/v1/pipelines/demo-run-b/report",
+    sourceLabel: "demo-run-b/report",
+    isDemo: true,
+    points: [
+      { cycle: 1, value: 0.44, phase: "wake" },
+      { cycle: 2, value: null, phase: "dream" },
+      { cycle: 3, value: 0.53, phase: "nightmare" },
+      { cycle: 4, value: 0.58, phase: "compress", provisional: true },
+    ],
+  },
+];
+
+export interface PhaseVisualizerProps {
+  activePhase?: number;
+  runs?: RunCycleSeries[];
+  selectedRunId?: string;
+  onSelectRun?: (runId: string) => void;
+}
 
 const PHASES = [
   { key: "wake", label: "Wake", color: "var(--color-neural)", description: "Anchor representations on clean data" },
@@ -14,8 +56,24 @@ const PHASES = [
   { key: "compress", label: "Compress", color: "var(--color-warning)", description: "Distill into a leaner student" },
 ] as const;
 
-export function PhaseVisualizer({ activePhase = 1 }: { activePhase?: number }) {
+export function PhaseVisualizer({
+  activePhase = 1,
+  runs = DEMO_RUNS,
+  selectedRunId,
+  onSelectRun,
+}: PhaseVisualizerProps) {
   const [t, setT] = useState(0);
+  const [internalRunId, setInternalRunId] = useState<string>(runs[0]?.runId ?? "");
+
+  const effectiveRunId = selectedRunId ?? internalRunId;
+  const selectedRun = runs.find((run) => run.runId === effectiveRunId) ?? runs[0] ?? null;
+
+  const handleRunChange = (nextRunId: string) => {
+    if (selectedRunId === undefined) {
+      setInternalRunId(nextRunId);
+    }
+    onSelectRun?.(nextRunId);
+  };
 
   useEffect(() => {
     const id = setInterval(() => setT((x) => (x + 1) % 360), 60);
@@ -43,6 +101,35 @@ export function PhaseVisualizer({ activePhase = 1 }: { activePhase?: number }) {
       <div className="mb-4">
         <PipelineGraph />
       </div>
+
+      {selectedRun && (
+        <div className="mb-4 space-y-2">
+          {runs.length > 1 && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <label
+                htmlFor="phase-visualizer-run-select"
+                className="text-[10px] font-medium uppercase tracking-widest text-slate-400"
+              >
+                Run
+              </label>
+              <select
+                id="phase-visualizer-run-select"
+                value={selectedRun.runId}
+                onChange={(e) => handleRunChange(e.target.value)}
+                className="rounded-md border border-white/[0.1] bg-abyss px-2 py-1 font-mono text-[11px] text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neural/60"
+              >
+                {runs.map((run) => (
+                  <option key={run.runId} value={run.runId}>
+                    {run.label}
+                    {run.isDemo ? " (demo)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <CycleMetricsChart series={selectedRun} />
+        </div>
+      )}
 
       <div className="flex flex-col items-center gap-4 py-2 lg:flex-row lg:items-center lg:gap-6">
         <div className="relative" style={{ width: 260, height: 260 }}>
