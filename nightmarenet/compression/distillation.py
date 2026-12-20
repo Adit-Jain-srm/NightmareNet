@@ -52,7 +52,16 @@ def fgsm_perturb(model: nn.Module, batch: dict, epsilon: float = 0.01) -> dict:
 
     input_ids = batch.get("input_ids")
     attention_mask = batch.get("attention_mask")
-    labels = batch.get("labels", input_ids)
+    labels = batch.get("labels")
+    model_type = getattr(getattr(model, "config", None), "model_type", None)
+    if labels is None:
+        if model_type == "distilbert":
+            with torch.no_grad():
+                outputs = model(input_ids=input_ids, attention_mask=attention_mask)
+                logits = outputs.logits if hasattr(outputs, "logits") else outputs
+                labels = logits.argmax(dim=-1)
+        else:
+            labels = input_ids
 
     embedding_layer = model.get_input_embeddings()
     embeds = embedding_layer(input_ids).detach()
@@ -132,12 +141,27 @@ def run_distillation(
                 student.train()
                 if is_vision:
                     student_out = student(**adv_batch)
+                    task_loss = student_out.loss
                 else:
-                    student_out = student(**adv_batch, labels=batch.get("input_ids"))
+                    is_sequence_classifier = (
+                        getattr(getattr(student, "config", None), "model_type", None)
+                        == "distilbert"
+                    )
+                    if is_sequence_classifier:
+                        labels = batch.get("labels")
+                        student_out = student(**adv_batch, labels=labels)
+                        if labels is None:
+                            task_loss = func.cross_entropy(
+                                student_out.logits, teacher_logits.argmax(dim=-1)
+                            )
+                        else:
+                            task_loss = student_out.loss
+                    else:
+                        student_out = student(**adv_batch, labels=batch.get("input_ids"))
+                        task_loss = student_out.loss
                 student_logits = (
                     student_out.logits if hasattr(student_out, "logits") else student_out
                 )
-                task_loss = student_out.loss
 
                 # KL divergence loss with temperature scaling
                 kl_loss = func.kl_div(

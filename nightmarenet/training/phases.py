@@ -577,14 +577,46 @@ class CompressionPhase:
         # Snapshot teacher BEFORE pruning (for distillation)
         distillation_enabled = self.config.get("distillation", False)
         teacher_model = None
+        student_params_before_distillation = None
+        teacher_params = None
         if distillation_enabled and dataloader is not None and optimizer is not None:
             import copy
 
             teacher_model = copy.deepcopy(self.model)
+            teacher_params = sum(parameter.numel() for parameter in teacher_model.parameters())
             teacher_model.eval()
             for param in teacher_model.parameters():
                 param.requires_grad = False
             logger.info("Compression Phase - Teacher snapshot taken for distillation.")
+
+            if self.config.get("smaller_student", False):
+                from nightmarenet.compression.pruning import (
+                    count_dense_parameters,
+                    create_reduced_distilbert_student,
+                    rebind_optimizer,
+                )
+
+                original_model = self.model
+                layer_ratio = self.config.get("student_layer_ratio", 0.5)
+                student_model = create_reduced_distilbert_student(teacher_model, layer_ratio)
+                student_params_before_distillation = count_dense_parameters(student_model)
+                rebind_optimizer(optimizer, original_model, student_model)
+                self.model = student_model.to(self.device)
+                if any(
+                    id(parameter)
+                    not in {
+                        id(optimized)
+                        for group in optimizer.param_groups
+                        for optimized in group["params"]
+                    }
+                    for parameter in self.model.parameters()
+                ):
+                    raise RuntimeError("Compression optimizer is not bound to the reduced student.")
+                logger.info(
+                    "Compression Phase - Reduced DistilBERT student: %d -> %d dense parameters.",
+                    teacher_params,
+                    student_params_before_distillation,
+                )
 
         if method == "magnitude":
             try:
@@ -691,10 +723,22 @@ class CompressionPhase:
                         )
                     )
 
-        return {
+        result = {
             "phase": "compression",
             "method": method,
             "pruning_ratio": pruning_ratio,
             **stats,
             **distillation_stats,
         }
+        if teacher_params is not None:
+            result["teacher_dense_parameters"] = teacher_params
+        if student_params_before_distillation is not None:
+            from nightmarenet.compression.pruning import count_dense_parameters
+
+            result["student_dense_parameters_before_distillation"] = (
+                student_params_before_distillation
+            )
+            result["student_dense_parameters_after_distillation"] = count_dense_parameters(
+                self.model
+            )
+        return result

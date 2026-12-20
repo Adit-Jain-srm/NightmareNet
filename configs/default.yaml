@@ -89,6 +89,8 @@ compression:
   distillation_temperature: 4.0
   distillation_alpha: 0.7
   distillation_epochs: 1
+  smaller_student: false                 # Build a reduced DistilBERT student during distillation
+  student_layer_ratio: 0.5               # Fraction of teacher encoder layers retained
 
 # Evaluation configuration
 evaluation:

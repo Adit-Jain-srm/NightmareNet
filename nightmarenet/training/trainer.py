@@ -941,6 +941,7 @@ class Trainer:
                         dataloader=train_dataloader,
                         optimizer=self.optimizer,
                     )
+                    self.model = compress_runner.model
                 else:
                     logger.warning("Unknown phase: %s", phase)
                     continue
