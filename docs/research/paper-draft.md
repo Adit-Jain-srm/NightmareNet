@@ -207,8 +207,14 @@ Following RSLAD [Zi et al., 2021]:
 \]
 
 where \(p_T, p_S\) are teacher/student clean logits and the superscript
-denotes logits on adversarial inputs. The adversarial KL term specifically
-preserves decision boundaries learned during Nightmare.
+denotes logits on adversarial inputs. Both KL terms are teacher-to-student
+divergences between temperature-scaled softmax distributions and are multiplied
+by \(T^2\). The coefficient \(\alpha\) weights clean teacher agreement while
+the clean task loss receives \(1-\alpha\); \(\beta\) independently weights
+agreement on perturbed inputs. The adversarial KL term specifically preserves
+decision boundaries learned during Nightmare. Existing configurations that do
+not specify `distillation_beta` use its default value 0.3; their existing
+`distillation_alpha` is interpreted as the clean agreement coefficient.
 
 ### 3.6 Cyclic self-improvement
 

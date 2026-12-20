@@ -623,6 +623,7 @@ class CompressionPhase:
 
             temperature = self.config.get("distillation_temperature", 4.0)
             alpha = self.config.get("distillation_alpha", 0.7)
+            beta = self.config.get("distillation_beta", 0.3)
             distillation_epochs = self.config.get("distillation_epochs", 1)
             logger.info("Compression Phase - Running RSLAD-style distillation...")
             distillation_stats = run_distillation(
@@ -634,6 +635,7 @@ class CompressionPhase:
                 epochs=distillation_epochs,
                 temperature=temperature,
                 alpha=alpha,
+                beta=beta,
                 scaler=self.scaler,
             )
         # Optional fine-tuning after pruning

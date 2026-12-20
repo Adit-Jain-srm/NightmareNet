@@ -131,6 +131,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "bottleneck_rank_ratio": 0.5,
         "finetune_after_prune": True,
         "finetune_epochs": 1,
+        "distillation": False,
+        "distillation_temperature": 4.0,
+        "distillation_alpha": 0.7,
+        "distillation_beta": 0.3,
+        "distillation_epochs": 1,
     },
     "evaluation": {
         "metrics": ["recall", "generalization", "robustness", "hallucination"],
