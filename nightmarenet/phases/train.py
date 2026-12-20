@@ -11,10 +11,10 @@ convergence.
 from __future__ import annotations
 
 import logging
+import math
 import time
 from typing import Any, Optional
 
-from nightmarenet.distortions.text import apply_text_distortions
 from nightmarenet.evaluation.metrics import evaluate_cycle, quick_robustness_score
 from nightmarenet.phases.base import Phase, PhaseResult, PipelineContext
 from nightmarenet.utils.telemetry import trace_phase
@@ -96,6 +96,9 @@ class TrainPhase(Phase):
                     max_length=context.config.get("model", {}).get("max_length", 128),
                     batch_size=context.config.get("training", {}).get("batch_size", 8),
                     device=str(context.trainer.device),
+                    task_type=context.config.get("model", {}).get("type", "causal_lm"),
+                    label_column=context.config.get("dataset", {}).get("label_column", "label"),
+                    seed=context.config.get("training", {}).get("convergence_probe_seed", 42),
                 )
                 metrics["cycle"] = event.get("cycle", 0)
                 # Caller (orchestrator) reads this back off the event if needed;
@@ -114,21 +117,52 @@ class TrainPhase(Phase):
         threshold = training_cfg.get("convergence_threshold", 0.005)
         patience = training_cfg.get("convergence_patience", 2)
 
-        score = quick_robustness_score(
-            model=context.trainer.model,
-            base_dataset=context.dataset,
-            tokenizer=context.trainer.tokenizer,
-            distortion_fn=apply_text_distortions,
-            strength=0.5,
-            text_column=context.config.get("dataset", {}).get("text_column", "text"),
-            max_length=context.config.get("model", {}).get("max_length", 128),
-            batch_size=training_cfg.get("batch_size", 8),
-            device=str(context.trainer.device),
-        )
+        model_cfg = context.config.get("model", {})
+        dataset_cfg = context.config.get("dataset", {})
+        task_type = model_cfg.get("type", "causal_lm")
+        metric_name = "accuracy" if task_type == "seq_classification" else "reciprocal_perplexity"
+        metric_unit = "fraction" if task_type == "seq_classification" else "1/perplexity"
+        try:
+            score = quick_robustness_score(
+                model=context.trainer.model,
+                base_dataset=context.convergence_probe_dataset,
+                tokenizer=context.trainer.tokenizer,
+                distortion_fn=context.distortion_fn,
+                strength=0.5,
+                text_column=dataset_cfg.get("text_column", "text"),
+                label_column=dataset_cfg.get("label_column", "label"),
+                task_type=task_type,
+                seed=training_cfg.get("convergence_probe_seed", 42),
+                max_length=model_cfg.get("max_length", 128),
+                batch_size=training_cfg.get("batch_size", 8),
+                device=str(context.trainer.device),
+            )
+        except (RuntimeError, ValueError, TypeError) as exc:
+            logger.warning("Convergence probe failed: %s", exc)
+            score = None
+        if score is not None:
+            if not isinstance(score, (int, float)) or not math.isfinite(float(score)):
+                score = None
+            elif task_type == "seq_classification" and not 0.0 <= float(score) <= 1.0:
+                score = None
+            else:
+                score = float(score)
+        context.cycles_completed = event.get("cycle", 0) + 1
+        event["convergence_probe"] = {
+            "metric": metric_name,
+            "unit": metric_unit,
+            "score": score,
+            "valid": score is not None,
+        }
+        if score is None:
+            logger.warning(
+                "Skipping convergence update for cycle %s: validation probe was invalid.",
+                event.get("cycle", 0),
+            )
+            return
 
         if context.last_robustness_score is None:
             context.last_robustness_score = score
-            context.cycles_completed = event.get("cycle", 0) + 1
             return
 
         delta = abs(score - context.last_robustness_score)
@@ -138,7 +172,6 @@ class TrainPhase(Phase):
         else:
             context.convergence_count = 0
         context.last_robustness_score = score
-        context.cycles_completed = event.get("cycle", 0) + 1
 
         if context.convergence_count >= patience:
             logger.info(

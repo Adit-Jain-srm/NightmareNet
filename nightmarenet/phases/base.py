@@ -48,6 +48,7 @@ class PipelineContext:
     nightmare_dl: Optional[Any] = None
     val_dl: Optional[Any] = None
     eval_dataset: Optional[Any] = None
+    convergence_probe_dataset: Optional[Any] = None
     distortion_fn: Optional[Callable[..., Any]] = None
     callback_manager: Optional[Any] = None
     dream_generator: Optional[Any] = None
