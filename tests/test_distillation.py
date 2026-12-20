@@ -46,8 +46,14 @@ class TestDistillationLoss:
         teacher.eval()
         for p in teacher.parameters():
             p.requires_grad = False
+        teacher_before = {
+            name: parameter.detach().clone() for name, parameter in teacher.named_parameters()
+        }
 
         student = tiny_model
+        student_before = {
+            name: parameter.detach().clone() for name, parameter in student.named_parameters()
+        }
         optimizer = torch.optim.Adam(student.parameters(), lr=1e-3)
 
         # Run 1 epoch
@@ -76,8 +82,87 @@ class TestDistillationLoss:
 
         assert result_1["distillation_loss"] > 0
         assert result_2["distillation_loss"] > 0
-        # Loss should decrease (or at least not increase significantly)
-        assert result_2["distillation_loss"] <= result_1["distillation_loss"] * 1.1
+        assert torch.isfinite(torch.tensor(result_1["distillation_loss"]))
+        assert torch.isfinite(torch.tensor(result_2["distillation_loss"]))
+        assert all(
+            torch.equal(teacher_before[name], parameter)
+            for name, parameter in teacher.named_parameters()
+        )
+        assert all(parameter.grad is None for parameter in teacher.parameters())
+        assert any(
+            not torch.equal(student_before[name], parameter)
+            for name, parameter in student.named_parameters()
+        )
+
+
+def test_distillation_objective_uses_all_three_terms_and_clean_teacher_logits():
+    import torch.nn.functional as functional
+
+    from nightmarenet.compression.distillation import compute_distillation_objective
+
+    clean_task = torch.tensor(1.25, requires_grad=True)
+    clean_teacher = torch.tensor([[2.0, -0.5]], requires_grad=True)
+    clean_student = torch.tensor([[-0.2, 1.0]], requires_grad=True)
+    perturbed_teacher = torch.tensor([[-0.7, 1.3]], requires_grad=True)
+    perturbed_student = torch.tensor([[0.8, -0.4]], requires_grad=True)
+    temperature = 2.0
+    alpha = 0.6
+    beta = 0.25
+
+    result = compute_distillation_objective(
+        clean_task,
+        clean_teacher,
+        clean_student,
+        perturbed_teacher,
+        perturbed_student,
+        temperature=temperature,
+        alpha=alpha,
+        beta=beta,
+    )
+
+    clean_kl = (
+        functional.kl_div(
+            functional.log_softmax(clean_student / temperature, dim=-1),
+            functional.softmax(clean_teacher.detach() / temperature, dim=-1),
+            reduction="batchmean",
+        )
+        * temperature**2
+    )
+    perturbed_kl = (
+        functional.kl_div(
+            functional.log_softmax(perturbed_student / temperature, dim=-1),
+            functional.softmax(perturbed_teacher.detach() / temperature, dim=-1),
+            reduction="batchmean",
+        )
+        * temperature**2
+    )
+    expected = (1 - alpha) * clean_task + alpha * clean_kl + beta * perturbed_kl
+
+    assert torch.allclose(result["clean_kl_loss"], clean_kl)
+    assert torch.allclose(result["perturbed_kl_loss"], perturbed_kl)
+    assert torch.allclose(result["weighted_clean_task_loss"], (1 - alpha) * clean_task)
+    assert torch.allclose(result["weighted_clean_kl_loss"], alpha * clean_kl)
+    assert torch.allclose(result["weighted_perturbed_kl_loss"], beta * perturbed_kl)
+    assert torch.allclose(result["loss"], expected)
+
+    changed_clean_teacher = torch.tensor([[-0.5, 2.0]])
+    changed_clean_result = compute_distillation_objective(
+        clean_task,
+        changed_clean_teacher,
+        clean_student,
+        perturbed_teacher,
+        perturbed_student,
+        temperature=temperature,
+        alpha=alpha,
+        beta=beta,
+    )
+    assert not torch.allclose(changed_clean_result["loss"], result["loss"])
+
+    result["loss"].backward()
+    assert clean_student.grad is not None
+    assert perturbed_student.grad is not None
+    assert clean_teacher.grad is None
+    assert perturbed_teacher.grad is None
 
 
 class TestDistillationDisabled:

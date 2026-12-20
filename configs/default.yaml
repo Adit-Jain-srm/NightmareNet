@@ -87,7 +87,8 @@ compression:
   finetune_epochs: 1
   distillation: false
   distillation_temperature: 4.0
-  distillation_alpha: 0.7
+  distillation_alpha: 0.7               # Clean teacher KL weight; clean task weight is 1-alpha
+  distillation_beta: 0.3                # Perturbed teacher KL weight
   distillation_epochs: 1
 
 # Evaluation configuration

@@ -144,9 +144,15 @@ These are the top-level sections defined in [`default.yaml`](default.yaml):
 | `finetune_after_prune` | bool | `true` | Fine-tune after pruning. |
 | `finetune_epochs` | int | `1` | Fine-tuning epochs. |
 
-The optional `distillation` keys (`distillation`, `distillation_temperature`,
-`distillation_alpha`, `distillation_epochs`) are documented inline in
-[`default.yaml`](default.yaml).
+The optional distillation keys (`distillation`, `distillation_temperature`,
+`distillation_alpha`, `distillation_beta`, `distillation_epochs`) are
+documented inline in [`default.yaml`](default.yaml). `distillation_alpha`
+weights clean teacher-to-student KL agreement; the clean task loss uses
+`1 - distillation_alpha`. `distillation_beta` separately weights the
+perturbed-input teacher-to-student KL term. Both KL terms apply temperature
+scaling and multiply by temperature squared. Existing configurations that omit
+`distillation_beta` use its default of `0.3`; `distillation_alpha` now controls
+clean agreement rather than the previous perturbed-only KL term.
 
 ### `evaluation`
 

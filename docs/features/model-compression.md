@@ -96,11 +96,22 @@ Recursively wraps modules whose names match `target_modules` (default `["mlp", "
 run_distillation(
     teacher, student, dataloader, optimizer, device,
     epochs: int = 1, temperature: float = 4.0, alpha: float = 0.7,
-    epsilon: float = 0.01, scaler=None,
+    epsilon: float = 0.01, scaler=None, beta: float = 0.3,
 ) -> dict
 ```
 
-Runs RSLAD-style distillation: the frozen `teacher` supervises the pruned `student` on FGSM-perturbed inputs. The loss blends KL divergence (temperature-scaled) and the task loss via `alpha`. Returns `{distillation_loss}`.
+Runs RSLAD-style distillation with a clean task term and separate clean and
+perturbed teacher-agreement terms:
+
+`(1 - alpha) * clean_task + alpha * clean_KL + beta * perturbed_KL`.
+
+Both KL terms use teacher-to-student KL divergence,
+`KL(softmax(teacher_logits / temperature) || softmax(student_logits / temperature))`,
+multiplied by `temperature ** 2`. `alpha` weights clean agreement and the clean
+task loss receives `1 - alpha`; `beta` independently weights perturbed
+agreement. Existing configurations that omit `beta` use `0.3`, and their
+`alpha` is interpreted as the clean agreement weight. Returns
+`{distillation_loss}`.
 
 ### `fgsm_perturb`
 
@@ -133,9 +144,12 @@ MagnitudePruner(pruning_ratio=0.2).apply(model)
 # Distill robustness back into the pruned student
 optimizer = torch.optim.AdamW(model.parameters(), lr=3e-5)
 result = run_distillation(
-    teacher=teacher, student=model, dataloader=dataloader,
-    optimizer=optimizer, device=torch.device("cuda"),
-    epochs=1, temperature=4.0, alpha=0.7, epsilon=0.01,
+    teacher=teacher,
+    student=model,
+    dataloader=dataloader,
+    optimizer=optimizer,
+    device=torch.device("cuda"),
+    epochs=1, temperature=4.0, alpha=0.7, epsilon=0.01, beta=0.3,
 )
 print(result["distillation_loss"])
 ```
