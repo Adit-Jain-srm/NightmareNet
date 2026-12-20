@@ -364,7 +364,7 @@ class TestAPIEndToEnd:
 
 
 class TestAPIRateLimitEnforcement:
-    """SlowAPI middleware enforcement — actual HTTP round-trips."""
+    """Shared route-policy middleware installation and response behavior."""
 
     def test_rate_limit_handler_format(self):
         """The rate limit handler returns well-formed JSON error."""
@@ -386,12 +386,12 @@ class TestAPIRateLimitEnforcement:
         assert body["error"] == "Rate limit exceeded"
         assert "60 per 1 minute" in body["detail"]
 
-    def test_slowapi_middleware_is_registered(self):
-        """Verify SlowAPIMiddleware is in the app middleware stack."""
+    def test_shared_rate_limit_middleware_is_registered(self):
+        """Verify the shared rate-limit middleware is in the app stack."""
         middleware_classes = [
             m.cls.__name__ if hasattr(m, "cls") else type(m).__name__ for m in app.user_middleware
         ]
-        assert "SlowAPIMiddleware" in middleware_classes
+        assert "RateLimitingMiddleware" in middleware_classes
 
 
 class TestAPICORSConfig:

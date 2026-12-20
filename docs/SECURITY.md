@@ -2,7 +2,7 @@
 
 ## API
 
-- Rate limiting via `slowapi` (generate: 10/min, evaluate: 5/min, pipeline create: 5/min)
+- Shared route-tier rate limiting for standalone and hosted API requests, with an optional Redis-backed counter store.
 - Optional API key middleware (`NIGHTMARENET_API_KEY`)
 - CORS via `NIGHTMARENET_CORS_ORIGINS` (strip whitespace in config)
 - Validation on all Pydantic request bodies
