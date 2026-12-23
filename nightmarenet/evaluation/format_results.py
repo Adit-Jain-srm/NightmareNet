@@ -6,7 +6,60 @@ import csv
 import dataclasses
 import json
 import os
+from collections.abc import Sequence
 from typing import Any, Optional
+
+_UNAVAILABLE = "N/A"
+
+
+@dataclasses.dataclass(frozen=True)
+class BatchResult:
+    """Outcome of one configuration in a batch of experiments (issue #1024).
+
+    Attributes:
+        config: Path or name of the configuration that was run.
+        status: Outcome label, e.g. "success" or "failed".
+        run_id: Identifier of the run, or None if the run never got one.
+        robustness_score: Robustness score, or None if none was produced.
+            A score of 0.0 is a real result and is not treated as missing.
+    """
+
+    config: str
+    status: str
+    run_id: Optional[str] = None
+    robustness_score: Optional[float] = None
+
+
+def format_batch_results(results: Sequence[BatchResult]) -> str:
+    """Render batch outcomes as a plain-text table, one row per result.
+
+    Args:
+        results: Batch outcomes. Rows are rendered in this order.
+
+    Returns:
+        The table without a trailing newline, or a short message if empty.
+    """
+    if not results:
+        return "No batch results."
+
+    rows = [("Config", "Run ID", "Status", "Robustness")]
+    for result in results:
+        score = result.robustness_score
+        rows.append(
+            (
+                result.config,
+                _UNAVAILABLE if result.run_id is None else result.run_id,
+                result.status,
+                _UNAVAILABLE if score is None else f"{score:.4f}",
+            )
+        )
+
+    widths = [max(len(cell) for cell in column) for column in zip(*rows)]
+    lines = [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip() for row in rows
+    ]
+    lines.insert(1, "  ".join("-" * width for width in widths))
+    return "\n".join(lines)
 
 
 def to_json(results: dict[str, Any], output_path: str) -> None:

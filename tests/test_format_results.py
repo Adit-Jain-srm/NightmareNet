@@ -8,8 +8,10 @@ import os
 
 from nightmarenet.evaluation.certification import CertificationResult
 from nightmarenet.evaluation.format_results import (
+    BatchResult,
     certification_to_json_dict,
     format_all,
+    format_batch_results,
     to_csv_certification,
     to_latex_table,
 )
@@ -206,3 +208,27 @@ class TestFormatAllCertification:
         )
         files = set(os.listdir(out_dir))
         assert files == {"ensemble_results.json", "ensemble_summary.csv", "ensemble_table.tex"}
+
+
+def test_format_batch_results_keeps_order_and_marks_missing_values() -> None:
+    """Zero scores stay visible and failed items are labelled, in input order."""
+    table = format_batch_results(
+        [
+            BatchResult("zero.yaml", "success", run_id="run-1", robustness_score=0.0),
+            BatchResult("broken.yaml", "failed"),
+            BatchResult("good.yaml", "success", run_id="run-2", robustness_score=0.8125),
+        ]
+    )
+
+    header, _, *rows = table.splitlines()
+    assert header.split() == ["Config", "Run", "ID", "Status", "Robustness"]
+    assert [row.split() for row in rows] == [
+        ["zero.yaml", "run-1", "success", "0.0000"],
+        ["broken.yaml", "N/A", "failed", "N/A"],
+        ["good.yaml", "run-2", "success", "0.8125"],
+    ]
+
+
+def test_format_batch_results_empty_input() -> None:
+    """An empty batch renders an explicit message rather than a bare header."""
+    assert format_batch_results([]) == "No batch results."
