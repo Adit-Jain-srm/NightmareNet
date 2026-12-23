@@ -209,6 +209,7 @@ class TestFormatAllCertification:
         files = set(os.listdir(out_dir))
         assert files == {"ensemble_results.json", "ensemble_summary.csv", "ensemble_table.tex"}
 
+
 def test_format_batch_results_keeps_order_and_marks_missing_values() -> None:
     """Zero scores stay visible and failed items are labelled, in input order."""
     table = format_batch_results(
