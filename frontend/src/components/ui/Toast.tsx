@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { useSounds } from "@/lib/sounds";
 import { LiveRegion } from "@/components/a11y/LiveRegion";
 

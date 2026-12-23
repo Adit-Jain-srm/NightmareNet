@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { Panel } from "./Panel";
 import { Badge } from "@/components/ui/Badge";
 import { CircularProgress, Progress } from "@/components/ui/Progress";
@@ -79,15 +78,12 @@ function MiniSparkline({ values }: { values: number[] }) {
         </linearGradient>
       </defs>
       <path d={area} fill="url(#cc-spark)" />
-      <motion.path
+      <path
         d={path}
         fill="none"
         stroke="var(--color-neural)"
         strokeWidth="1.6"
         strokeLinecap="round"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 1.2, ease: "easeOut" }}
       />
       {pts.map(([x, y], i) => (
         <circle

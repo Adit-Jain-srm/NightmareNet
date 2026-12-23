@@ -499,6 +499,37 @@ body {
   66% { transform: translate(-5px, 5px) scale(0.95); }
 }
 
+/* Hero ambient orbs use compositor-friendly transforms instead of a JS ticker. */
+@keyframes hero-orb-drift-1 {
+  to { transform: translate(30px, -20px); }
+}
+
+@keyframes hero-orb-drift-2 {
+  to { transform: translate(-25px, 15px); }
+}
+
+@keyframes hero-orb-drift-3 {
+  to { transform: translate(15px, 25px); }
+}
+
+.hero-orb-1 { animation: hero-orb-drift-1 8s ease-in-out infinite alternate; }
+.hero-orb-2 { animation: hero-orb-drift-2 10s ease-in-out infinite alternate; }
+.hero-orb-3 { animation: hero-orb-drift-3 12s ease-in-out infinite alternate; }
+
+@keyframes dashboard-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-dashboard-enter {
+  animation: dashboard-enter 300ms ease-out both;
+}
+
+@keyframes progress-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 /*             ANIMATION CLASSES                 */
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */

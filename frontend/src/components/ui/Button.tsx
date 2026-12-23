@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, type HTMLMotionProps } from "framer-motion";
+import { m as motion, type HTMLMotionProps } from "framer-motion";
 import { forwardRef, type ReactNode } from "react";
 import { useSounds } from "@/lib/sounds";
 

@@ -32,6 +32,13 @@ vi.mock("framer-motion", () => {
           typeof prop === "string" ? make(prop) : undefined,
       }
     ),
+    m: new Proxy(
+      {},
+      {
+        get: (_t, prop: string | symbol) =>
+          typeof prop === "string" ? make(prop) : undefined,
+      }
+    ),
     useScroll: () => ({
       scrollY: {
         get: () => mockScrollYValue,

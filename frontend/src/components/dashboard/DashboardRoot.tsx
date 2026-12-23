@@ -2,7 +2,6 @@
 
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { AnimatePresence, motion } from "framer-motion";
 import { AppShell } from "./AppShell";
 import type { DashboardSectionKey } from "./Sidebar";
 import {
@@ -155,25 +154,6 @@ const SECTION_META: Record<DashboardSectionKey, SectionMeta> = {
   settings: { title: "Settings", breadcrumb: [{ label: "Operations" }, { label: "Settings" }] },
 };
 
-const stagger = {
-  initial: {},
-  animate: { transition: { staggerChildren: 0.04, delayChildren: 0.03 } },
-};
-
-const fadeIn = {
-  initial: { opacity: 0, y: 12 },
-  animate: {
-    opacity: 1,
-    y: 0,
-    transition: { type: "spring" as const, stiffness: 300, damping: 30 },
-  },
-  exit: {
-    opacity: 0,
-    y: -6,
-    transition: { duration: 0.15, ease: "easeIn" as const },
-  },
-};
-
 function DashboardRootInner() {
   const [section, setSection] = useState<DashboardSectionKey>("command-center");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -230,53 +210,46 @@ function DashboardRootInner() {
         }
       }}
     >
-      <AnimatePresence mode="wait">
-        <motion.div
+      <div>
+        <div
           key={section}
-          variants={stagger}
-          initial="initial"
-          animate="animate"
-          exit={{ opacity: 0 }}
           className="space-y-4"
         >
           {section === "command-center" && (
             <>
-              <motion.div variants={fadeIn}>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense label="Command Center" variant="stats">
                   <CommandCenter />
                 </PanelSuspense>
-              </motion.div>
+              </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <motion.div variants={fadeIn}>
-                  <PanelSuspense
-                    label="Phase Visualizer"
-                    skeleton={<PipelineGraphSkeleton />}
-                  >
+                <div className="animate-dashboard-enter">
+                  <PanelSuspense label="Phase Visualizer" skeleton={<PipelineGraphSkeleton />}>
                     <PhaseVisualizer activePhase={2} />
                   </PanelSuspense>
-                </motion.div>
-                <motion.div variants={fadeIn}>
+                </div>
+                <div className="animate-dashboard-enter">
                   <PanelSuspense label="Robustness Radar">
                     <RobustnessRadar />
                   </PanelSuspense>
-                </motion.div>
+                </div>
               </div>
-              <motion.div variants={fadeIn}>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense label="Live Metrics" variant="chart">
                   <LiveMetrics />
                 </PanelSuspense>
-              </motion.div>
+              </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <motion.div variants={fadeIn}>
+                <div className="animate-dashboard-enter">
                   <PanelSuspense label="Distortion Preview">
                     <DistortionPreview />
                   </PanelSuspense>
-                </motion.div>
-                <motion.div variants={fadeIn}>
+                </div>
+                <div className="animate-dashboard-enter">
                   <PanelSuspense label="Audit Trail" variant="rows">
                     <AuditTrail />
                   </PanelSuspense>
-                </motion.div>
+                </div>
               </div>
             </>
           )}
@@ -286,14 +259,14 @@ function DashboardRootInner() {
             fallbackMessage="The experiment list failed to render. Retry this panel or report the issue."
           >
             {section === "experiments" && (
-              <motion.div variants={fadeIn}>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense
                   label="Experiments"
                   skeleton={<ExperimentListSkeleton />}
                 >
                   <ExperimentList onSectionChange={navigate} />
                 </PanelSuspense>
-              </motion.div>
+              </div>
             )}
           </ErrorBoundary>
 
@@ -303,36 +276,36 @@ function DashboardRootInner() {
           >
             {section === "run-detail" && (
               <>
-                <motion.div variants={fadeIn}>
+                <div className="animate-dashboard-enter">
                   <PanelSuspense label="Run Detail" skeleton={<RunDetailSkeleton />}>
                     <RunDetail />
                   </PanelSuspense>
-                </motion.div>
+                </div>
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  <motion.div variants={fadeIn}>
+                  <div className="animate-dashboard-enter">
                     <PanelSuspense label="Live Metrics" variant="chart">
                       <LiveMetrics />
                     </PanelSuspense>
-                  </motion.div>
-                  <motion.div variants={fadeIn}>
+                  </div>
+                  <div className="animate-dashboard-enter">
                     <PanelSuspense label="Robustness Radar">
                       <RobustnessRadar />
                     </PanelSuspense>
-                  </motion.div>
+                  </div>
                 </div>
               </>
             )}
           </ErrorBoundary>
 
           {section === "phases" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense
                 label="Phase Visualizer"
                 skeleton={<PipelineGraphSkeleton />}
               >
                 <PhaseVisualizer activePhase={1} />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
 
           <ErrorBoundary
@@ -340,99 +313,99 @@ function DashboardRootInner() {
             fallbackMessage="Live metrics failed to render. Other dashboard panels remain available."
           >
             {section === "metrics" && (
-              <motion.div variants={fadeIn}>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense label="Live Metrics" variant="chart">
                   <LiveMetrics />
                 </PanelSuspense>
-              </motion.div>
+              </div>
             )}
           </ErrorBoundary>
 
           {section === "robustness" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <motion.div className="lg:col-span-2" variants={fadeIn}>
+              <div className="animate-dashboard-enter lg:col-span-2">
                 <PanelSuspense label="Robustness Radar">
                   <RobustnessRadar />
                 </PanelSuspense>
-              </motion.div>
-              <motion.div variants={fadeIn}>
+              </div>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense
                   label="Model Comparison"
                   skeleton={<ModelComparisonSkeleton />}
                 >
                   <ModelComparison />
                 </PanelSuspense>
-              </motion.div>
+              </div>
             </div>
           )}
 
           {section === "compare" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <motion.div variants={fadeIn}>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense
                   label="Model Comparison"
                   skeleton={<ModelComparisonSkeleton />}
                 >
                   <ModelComparison />
                 </PanelSuspense>
-              </motion.div>
-              <motion.div variants={fadeIn}>
+              </div>
+              <div className="animate-dashboard-enter">
                 <PanelSuspense label="Robustness Radar">
                   <RobustnessRadar />
                 </PanelSuspense>
-              </motion.div>
+              </div>
             </div>
           )}
 
           {section === "distortions" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense label="Distortion Preview">
                 <DistortionPreview />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
 
           {section === "data-quality" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense label="Data Quality" variant="rows">
                 <DataQuality />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
 
           {section === "audit" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense label="Audit Trail" variant="rows">
                 <AuditTrail />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
 
           {section === "benchmarks" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense label="Benchmark Suite" variant="rows">
                 <BenchmarkSuite />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
 
           {section === "ci" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense label="CI Integration">
                 <CIIntegration />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
 
           {section === "settings" && (
-            <motion.div variants={fadeIn}>
+            <div className="animate-dashboard-enter">
               <PanelSuspense label="Settings">
                 <SettingsPanel />
               </PanelSuspense>
-            </motion.div>
+            </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+        </div>
+      </div>
 
       <OnboardingOverlay onNavigate={navigate} />
       <WhatsNew />

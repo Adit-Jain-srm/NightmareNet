@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Zap, Moon, Skull, Loader2, Sparkles, RotateCcw, ArrowRight, ExternalLink } from "lucide-react";
 import { generateDream, generateNightmare, type DistortionResponse } from "@/lib/api";
 import { HANDOFF_DEMO_TEXT_KEY } from "@/lib/handoff";

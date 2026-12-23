@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { motion, Reorder } from "framer-motion";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { useVisitTracker } from "../../hooks/useVisitTracker";
+
+const SidebarCustomOrder = lazy(() =>
+  import("./SidebarCustomOrder").then((module) => ({
+    default: module.SidebarCustomOrder,
+  })),
+);
 import {
   IconActivity,
   IconBeaker,
@@ -154,15 +159,12 @@ export function Sidebar({
       >
         <div className="flex h-14 items-center justify-between gap-2 border-b border-white/[0.05] px-4">
           <div className="flex items-center gap-2">
-            <motion.span
-              initial={{ scale: 0.85, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.4 }}
+            <span
               className="relative flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-dream to-neural shadow-glow"
               aria-hidden="true"
             >
               <IconShield size={14} />
-            </motion.span>
+            </span>
             {!collapsed && (
               <div className="min-w-0">
                 <p className="text-sm font-semibold tracking-tight text-slate-100">NightmareNet</p>
@@ -196,65 +198,37 @@ export function Sidebar({
 
         <nav className="flex-1 overflow-y-auto px-2 py-3">
           {displayItems ? (
-            <div className="mt-2">
-              {!collapsed && (
-                <div className="mb-2 px-2 flex items-center justify-between">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-300">
-                    Your Top Views
-                  </p>
-                </div>
-              )}
-              <Reorder.Group
-                axis="y"
-                values={displayItems}
-                onReorder={(newItems) => setCustomOrder(newItems.map((i) => i.key))}
-                className="space-y-0.5"
-              >
-                {displayItems.map((item) => {
-                  const active = activeSection === item.key;
-                  return (
-                    <Reorder.Item
-                      key={item.key}
-                      value={item.key}
-                      className="relative"
-                    >
+            <Suspense
+              fallback={
+                <ul className="mt-2 space-y-0.5">
+                  {displayItems.map((item) => (
+                    <li key={item.key}>
                       <button
                         type="button"
                         onClick={() => onSectionChange(item.key)}
-                        className={[
-                          "group relative flex w-full items-center gap-2.5 rounded-md px-2 min-h-[44px] md:min-h-0 md:py-1.5 text-left text-[13px] cursor-pointer",
-                          "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neural/50",
-                          active
-                            ? "bg-neural/[0.08] text-neural"
-                            : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200",
-                        ].join(" ")}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-slate-400 hover:bg-white/[0.04] hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neural/50 md:min-h-0 md:py-1.5"
                         aria-label={collapsed ? item.label : undefined}
-                        aria-current={active ? "page" : undefined}
+                        aria-current={activeSection === item.key ? "page" : undefined}
                         title={collapsed ? item.label : undefined}
                       >
-                        {active && (
-                          <motion.span
-                            layoutId="sidebar-active"
-                            className="absolute left-0 top-1.5 h-5 w-0.5 rounded-r bg-neural shadow-glow-sm-neural"
-                          />
-                        )}
-                        <span className="flex h-5 w-5 items-center justify-center">{item.icon}</span>
-                        {!collapsed && (
-                          <>
-                            <span className="flex-1 truncate">{item.label}</span>
-                            {item.badge && (
-                              <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
-                                {item.badge}
-                              </span>
-                            )}
-                          </>
-                        )}
+                        <span className="flex h-5 w-5 items-center justify-center">
+                          {item.icon}
+                        </span>
+                        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
                       </button>
-                    </Reorder.Item>
-                  );
-                })}
-              </Reorder.Group>
-            </div>
+                    </li>
+                  ))}
+                </ul>
+              }
+            >
+              <SidebarCustomOrder
+                items={displayItems}
+                activeSection={activeSection}
+                collapsed={collapsed}
+                onSectionChange={onSectionChange}
+                onReorder={setCustomOrder}
+              />
+            </Suspense>
           ) : (
             NAV.map((group, gi) => (
               <div key={group.label} className={gi > 0 ? "mt-4" : ""}>
@@ -283,8 +257,7 @@ export function Sidebar({
                           title={collapsed ? item.label : undefined}
                         >
                           {active && (
-                            <motion.span
-                              layoutId="sidebar-active"
+                            <span
                               className="absolute left-0 top-1.5 h-5 w-0.5 rounded-r bg-neural shadow-[0_0_8px_var(--color-neural)]"
                             />
                           )}

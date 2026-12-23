@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Brain, Layers, Network, Cpu, ChevronRight, Zap, Database, GitBranch } from "lucide-react";
 
 interface LayerInfo {

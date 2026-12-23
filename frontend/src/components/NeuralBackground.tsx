@@ -52,7 +52,7 @@ export default function NeuralBackground() {
     const h = window.innerHeight;
     canvas.width = w;
     canvas.height = h;
-    const nodeCount = Math.min(Math.floor((w * h) / 12000), 120);
+    const nodeCount = Math.min(Math.floor((w * h) / 18000), 72);
     nodesRef.current = Array.from({ length: nodeCount }, () => createNode(w, h));
   }, []);
 
@@ -93,7 +93,17 @@ export default function NeuralBackground() {
     const MOUSE_RADIUS = 200;
     const MOUSE_FORCE = 0.3;
 
-    const animate = () => {
+    const frameInterval = 1000 / 30;
+    let lastFrameTime = 0;
+
+    const animate = (time: number) => {
+      if (document.hidden) return;
+      if (time - lastFrameTime < frameInterval) {
+        animRef.current = requestAnimationFrame(animate);
+        return;
+      }
+      lastFrameTime = time;
+
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
@@ -177,11 +187,21 @@ export default function NeuralBackground() {
       animRef.current = requestAnimationFrame(animate);
     };
 
+    const handleVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(animRef.current);
+      } else {
+        lastFrameTime = 0;
+        animRef.current = requestAnimationFrame(animate);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     animRef.current = requestAnimationFrame(animate);
 
     return () => {
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleMouse);
+      document.removeEventListener("visibilitychange", handleVisibility);
       cancelAnimationFrame(animRef.current);
     };
   }, [init]);

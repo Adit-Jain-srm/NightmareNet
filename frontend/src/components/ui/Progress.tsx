@@ -1,7 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
-
 export type ProgressTone = "neural" | "dream" | "nightmare" | "success" | "warning";
 
 export interface ProgressProps {
@@ -65,16 +63,13 @@ export function Progress({
         ].join(" ")}
       >
         {indeterminate ? (
-          <motion.div
+          <div
             className={["h-full w-1/3 rounded-full", toneFill[tone]].join(" ")}
-            animate={{ x: ["-100%", "300%"] }}
-            transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+            style={{ animation: "progress-shimmer 1.4s ease-in-out infinite" }}
           />
         ) : (
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${pct}%` }}
-            transition={{ duration: 0.45, ease: "easeOut" }}
+          <div
+            style={{ width: `${pct}%` }}
             className={["h-full rounded-full", toneFill[tone]].join(" ")}
           />
         )}
@@ -128,7 +123,7 @@ export function CircularProgress({
           strokeWidth={thickness}
           fill="none"
         />
-        <motion.circle
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -137,9 +132,7 @@ export function CircularProgress({
           fill="none"
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
+          strokeDashoffset={offset}
           style={{ filter: `drop-shadow(0 0 6px ${toneStroke[tone]})` }}
         />
       </svg>
