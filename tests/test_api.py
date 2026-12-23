@@ -582,7 +582,7 @@ class TestUploadEndpoint:
     def test_upload_rejects_too_large(self, monkeypatch):
         import importlib
 
-        api_module = importlib.import_module("nightmarenet.api.app")
+        api_module = importlib.import_module("nightmarenet.api.routes")
 
         monkeypatch.setattr(api_module, "_MAX_UPLOAD_BYTES", 10)
         response = client.post(
@@ -996,7 +996,7 @@ class TestAPIVersionHeader:
         assert response.status_code == 200
         assert response.headers.get("Deprecation") == "true"
         assert response.headers.get("Sunset") is not None
-        assert response.headers.get("Link") == "</api/v1/evaluate/robustness>; rel=\"alternate\""
+        assert response.headers.get("Link") == '</api/v1/evaluate/robustness>; rel="alternate"'
 
     def test_openapi_marks_compare_deprecated(self):
         response = client.get("/openapi.json")
