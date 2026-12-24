@@ -16,12 +16,13 @@ import os
 import sys
 from pathlib import Path
 from typing import Optional
-from rich.console import Console
 
-console = Console(highlight=False)
+from rich.console import Console
 
 from nightmarenet import __version__
 from nightmarenet.hub.core import pull_model, push_model
+
+console = Console(highlight=False)
 
 logger = logging.getLogger(__name__)
 
@@ -82,11 +83,13 @@ def cmd_train(args: argparse.Namespace) -> int:
 
     try:
         with console.status("[bold green]Training pipeline running...", spinner="dots") as status:
+
             def on_event_rich(event: dict) -> None:
                 phase = event.get("status", "unknown")
                 msg = event.get("message", "")
                 status.update(f"[cyan][{phase}][/cyan] {msg}")
                 logger.info("[%s] %s", phase, msg)
+
             pipeline.on_event = on_event_rich
             pipeline.run()
     except KeyboardInterrupt:
@@ -412,10 +415,10 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
                 f"{result['peak_memory_mb']:.2f}" if result["peak_memory_mb"] is not None else "N/A"
             )
             table.add_row(
-                str(result['batch_size']),
+                str(result["batch_size"]),
                 f"{result['average_latency_ms']:.3f}",
                 f"{result['throughput_samples_per_sec']:.3f}",
-                memory
+                memory,
             )
         console.print(table)
 
@@ -551,9 +554,15 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     logger.info("  Target Paper Specification: +%.2f%%", 14.0)
 
     if robustness_delta >= 0.14:
-        console.print("[bold green][SUCCESS] Metrics match or exceed canonical paper specifications![/bold green]")
+        console.print(
+            "[bold green][SUCCESS] Metrics match or exceed "
+            "canonical paper specifications![/bold green]"
+        )
     else:
-        console.print("[bold yellow]Benchmark completed, but metrics diverged below the target paper standard.[/bold yellow]")
+        console.print(
+            "[bold yellow]Benchmark completed, but metrics diverged "
+            "below the target paper standard.[/bold yellow]"
+        )
 
     return 0
 
@@ -743,7 +752,6 @@ def cmd_transfer(args: argparse.Namespace) -> int:
     from nightmarenet.transfer.fine_tune import TransferFineTuner
     from nightmarenet.transfer.head_factory import create_transfer_model
     from nightmarenet.transfer.registry import get_registry
-    from nightmarenet.transfer.report import generate_transfer_report
 
     if args.measure:
         logger.info("Measuring transfer efficiency...")
@@ -771,13 +779,18 @@ def cmd_transfer(args: argparse.Namespace) -> int:
             b_acc = b_data.get("clean_accuracy", 0.0)
 
             from rich.table import Table
-            table = Table(title="Transfer Efficiency Report", show_header=True, header_style="bold magenta")
+
+            table = Table(
+                title="Transfer Efficiency Report", show_header=True, header_style="bold magenta"
+            )
             table.add_column("Metric", style="cyan")
             table.add_column("Baseline", justify="right")
             table.add_column("Transferred", justify="right")
             table.add_column("Delta", justify="right", style="green")
 
-            table.add_row("Robustness Score", f"{b_rob:.4f}", f"{t_rob:.4f}", f"{t_rob - b_rob:+.4f}")
+            table.add_row(
+                "Robustness Score", f"{b_rob:.4f}", f"{t_rob:.4f}", f"{t_rob - b_rob:+.4f}"
+            )
             table.add_row("Clean Accuracy", f"{b_acc:.4f}", f"{t_acc:.4f}", f"{t_acc - b_acc:+.4f}")
             console.print(table)
         except Exception as e:
@@ -837,11 +850,8 @@ def cmd_transfer(args: argparse.Namespace) -> int:
             model.save_pretrained(out_dir)
             logger.info("Model saved to %s", out_dir)
 
-        except Exception as e:
-            import traceback
-
-            traceback.print_exc()
-            logger.error("Error during transfer fine-tuning: %s", e)
+        except Exception:
+            logger.exception("Error during transfer fine-tuning")
             return 1
     else:
         logger.error("Invalid arguments for transfer command.")
@@ -858,7 +868,10 @@ def cmd_optimize(args: argparse.Namespace) -> int:
         return 1
 
     if not OPTUNA_AVAILABLE:
-        console.print("[bold red]Error:[/bold red] Optuna is required for HPO. Install it with: pip install 'nightmarenet[hpo]'")
+        console.print(
+            "[bold red]Error:[/bold red] Optuna is required for HPO. "
+            "Install it with: pip install 'nightmarenet[hpo]'"
+        )
         return 1
 
     config_path = Path(args.config)
@@ -1059,7 +1072,10 @@ def cmd_compliance(args: argparse.Namespace) -> int:
         # Read the verification key
         key = os.environ.get("NIGHTMARENET_SIGNING_KEY")
         if not key:
-            console.print("[bold red]Error:[/bold red] NIGHTMARENET_SIGNING_KEY must be set in environment or configs for verification.")
+            console.print(
+                "[bold red]Error:[/bold red] NIGHTMARENET_SIGNING_KEY must be set "
+                "in environment or configs for verification."
+            )
             return 1
 
         with open(args.file) as f:
@@ -1120,7 +1136,10 @@ def cmd_compliance(args: argparse.Namespace) -> int:
                         key = f.read().strip()
 
             if not key:
-                console.print("[bold red]Error:[/bold red] NIGHTMARENET_SIGNING_KEY is required. Set NIGHTMARENET_SIGNING_KEY or compliance.signing_key_path.")
+                console.print(
+                    "[bold red]Error:[/bold red] NIGHTMARENET_SIGNING_KEY is required. "
+                    "Set NIGHTMARENET_SIGNING_KEY or compliance.signing_key_path."
+                )
                 return 1
 
             # Generate dummy data or use actual config
@@ -1417,8 +1436,11 @@ def main(argv: Optional[list] = None) -> int:
 
     if not json_mode and not getattr(args, "no_color", False) and os.environ.get("NO_COLOR") != "1":
         from rich.logging import RichHandler
+
         root_logger = logging.getLogger("nightmarenet")
-        root_logger.handlers = [h for h in root_logger.handlers if not isinstance(h, logging.StreamHandler)]
+        root_logger.handlers = [
+            h for h in root_logger.handlers if not isinstance(h, logging.StreamHandler)
+        ]
         root_logger.addHandler(RichHandler(console=console, show_path=False, rich_tracebacks=True))
 
     if args.command == "dev":

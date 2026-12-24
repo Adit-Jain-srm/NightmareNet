@@ -1,10 +1,15 @@
 """Extended unit tests for nightmarenet.transfer modules.
 
-Covers head_factory.py, measurement.py, report.py, registry.py, and config.py.
+Covers head_factory.py, measurement.py, report.py, registry.py, config.py, and
+failure logging in the transfer CLI command.
 """
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
+import logging
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +17,7 @@ from unittest import mock
 
 import torch.nn as nn
 
+from nightmarenet.cli import cmd_transfer
 from nightmarenet.transfer.config import TransferConfig, load_config
 from nightmarenet.transfer.head_factory import create_transfer_model
 from nightmarenet.transfer.measurement import (
@@ -300,6 +306,61 @@ class TestTransferConfig(unittest.TestCase):
             self.assertEqual(config.num_labels, 2)
         finally:
             Path(f_path).unlink(missing_ok=True)
+
+
+class TestTransferCommandFailure(unittest.TestCase):
+    @mock.patch(
+        "nightmarenet.transfer.fine_tune.TransferFineTuner.run",
+        side_effect=RuntimeError("controlled failure"),
+    )
+    @mock.patch(
+        "nightmarenet.transfer.head_factory.create_transfer_model",
+        return_value=DummyBackboneModule(),
+    )
+    @mock.patch("nightmarenet.transfer.registry.get_registry")
+    def test_fine_tuning_failure_is_logged_once_with_traceback(
+        self,
+        mock_get_registry: mock.MagicMock,
+        _mock_create_model: mock.MagicMock,
+        mock_run: mock.MagicMock,
+    ) -> None:
+        """A fine-tuner error is logged once with its stack, and the command returns 1."""
+        log_output = io.StringIO()
+        handler = logging.StreamHandler(log_output)
+        handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+        cli_logger = logging.getLogger("nightmarenet.cli")
+        previous_level = cli_logger.level
+        cli_logger.addHandler(handler)
+        cli_logger.setLevel(logging.INFO)
+        self.addCleanup(cli_logger.setLevel, previous_level)
+        self.addCleanup(cli_logger.removeHandler, handler)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "foundation").mkdir()
+            config_path = root / "transfer.yaml"
+            config_path.write_text("device: cpu\n", encoding="utf-8")
+            args = argparse.Namespace(
+                measure=False,
+                transferred=None,
+                baseline=None,
+                foundation="foundation",
+                config=str(config_path),
+            )
+
+            mock_get_registry.return_value = FoundationRegistry(cache_dir=root)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                exit_code = cmd_transfer(args)
+
+        mock_run.assert_called_once()
+        logged = log_output.getvalue()
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(logged.count("ERROR "), 1)
+        self.assertEqual(logged.count("Traceback (most recent call last)"), 1)
+        self.assertEqual(logged.count("RuntimeError: controlled failure"), 1)
+        self.assertNotIn("Traceback", stderr.getvalue())
+        self.assertNotIn("completed", logged)
 
 
 if __name__ == "__main__":
