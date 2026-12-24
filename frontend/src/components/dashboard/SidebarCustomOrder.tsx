@@ -1,6 +1,6 @@
 "use client";
 
-import { LazyMotion, Reorder, m as motion } from "framer-motion";
+import { domMax, LazyMotion, Reorder, m as motion } from "framer-motion";
 import type { DashboardSectionKey } from "./Sidebar";
 
 type SidebarItem = {
@@ -18,9 +18,6 @@ type SidebarCustomOrderProps = {
   onReorder: (keys: DashboardSectionKey[]) => void;
 };
 
-const loadDragFeatures = () =>
-  import("@/lib/motion-drag-features").then((module) => module.default);
-
 export function SidebarCustomOrder({
   items,
   activeSection,
@@ -29,7 +26,7 @@ export function SidebarCustomOrder({
   onReorder,
 }: SidebarCustomOrderProps) {
   return (
-    <LazyMotion features={loadDragFeatures}>
+    <LazyMotion features={domMax}>
       <div className="mt-2">
         {!collapsed && (
           <div className="mb-2 flex items-center justify-between px-2">

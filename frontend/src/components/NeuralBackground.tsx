@@ -191,6 +191,7 @@ export default function NeuralBackground() {
       if (document.hidden) {
         cancelAnimationFrame(animRef.current);
       } else {
+        cancelAnimationFrame(animRef.current);
         lastFrameTime = 0;
         animRef.current = requestAnimationFrame(animate);
       }

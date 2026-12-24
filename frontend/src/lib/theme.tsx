@@ -9,10 +9,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { LazyMotion } from "framer-motion";
-
-const loadMotionFeatures = () =>
-  import("./motion-features").then((module) => module.default);
+import { domMax, LazyMotion } from "framer-motion";
 
 type Theme = "dark" | "light" | "system";
 type ResolvedTheme = "dark" | "light";
@@ -99,7 +96,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     children
   );
 
-  return <LazyMotion features={loadMotionFeatures}>{content}</LazyMotion>;
+  return <LazyMotion features={domMax}>{content}</LazyMotion>;
 }
 
 export function useTheme() {

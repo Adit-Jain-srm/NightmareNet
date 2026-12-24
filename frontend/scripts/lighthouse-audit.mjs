@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
-import { access, mkdir, readFile, readdir } from "node:fs/promises";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { chromium } from "@playwright/test";
 
 const root = process.cwd();
 const port = Number(process.env.LIGHTHOUSE_PORT ?? 3100);
@@ -15,59 +15,39 @@ const failureThreshold = 50;
 const routes = ["/", "/dashboard"];
 const runId = new Date().toISOString().replaceAll(":", "-").replaceAll(".", "-");
 
-async function executable(file) {
-  try {
-    await access(file, constants.X_OK);
-    return file;
-  } catch {
-    return null;
-  }
-}
-
 async function findChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-
-  const browserRoot = process.env.LOCALAPPDATA
-    ? path.join(process.env.LOCALAPPDATA, "ms-playwright")
-    : path.join(os.homedir(), ".cache", "ms-playwright");
-  let directories = [];
+  const candidate = chromium.executablePath();
   try {
-    directories = await readdir(browserRoot);
+    await access(candidate, constants.F_OK);
+    return candidate;
   } catch {
-    return undefined;
+    throw new Error(`Playwright Chromium is not installed at ${candidate}; run npx playwright install chromium or set CHROME_PATH`);
   }
-
-  const candidates = directories
-    .filter((name) => name.startsWith("chromium-"))
-    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
-    .flatMap((name) => [
-      path.join(browserRoot, name, "chrome-linux", "chrome"),
-      path.join(browserRoot, name, "chrome-linux64", "chrome"),
-      path.join(browserRoot, name, "chrome-win", "chrome.exe"),
-      path.join(browserRoot, name, "chrome-win64", "chrome.exe"),
-    ]);
-
-  for (const candidate of candidates) {
-    const found = await executable(candidate);
-    if (found) return found;
-  }
-  return undefined;
 }
 
 async function waitForServer(server) {
   const deadline = Date.now() + 60_000;
+  let output = "";
+  server.stdout.setEncoding("utf8");
+  server.stderr.setEncoding("utf8");
+  server.stdout.on("data", (chunk) => { output += chunk; });
+  server.stderr.on("data", (chunk) => { output += chunk; });
   while (Date.now() < deadline) {
     if (server.exitCode !== null) {
-      throw new Error(`Next.js server exited with code ${server.exitCode}`);
+      throw new Error(`Next.js server exited with code ${server.exitCode}: ${output}`);
     }
-    try {
-      const response = await fetch(baseUrl);
-      if (response.ok) return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+    if (/ready in|started server on/i.test(output)) {
+      try {
+        const response = await fetch(baseUrl);
+        if (response.ok) return;
+      } catch {
+        // The server log confirms this process bound its port; wait for HTTP readiness.
+      }
     }
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`Next.js server did not become ready at ${baseUrl}`);
+  throw new Error(`Next.js server did not become ready at ${baseUrl}: ${output}`);
 }
 
 function runLighthouse(route, prefix, chromePath) {
@@ -75,7 +55,9 @@ function runLighthouse(route, prefix, chromePath) {
     path.join(root, "node_modules", "lighthouse", "cli", "index.js"),
     `${baseUrl}${route}`,
     "--preset=desktop",
+    "--only-categories=performance",
     "--throttling-method=simulate",
+    "--max-wait-for-load=15000",
     "--output=html,json",
     `--output-path=${prefix}`,
     "--quiet",
@@ -85,23 +67,62 @@ function runLighthouse(route, prefix, chromePath) {
   if (chromePath) env.CHROME_PATH = chromePath;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd: root, env, stdio: "inherit" });
-    let reportReady = false;
+    let reportComplete = false;
+    let terminatingAfterReport = false;
+    let previousSizes = "";
+    let stableWrites = 0;
+    let reportGraceTimer;
+    const finishAfterVerifiedReports = () => {
+      terminatingAfterReport = true;
+      if (process.platform === "win32") {
+        const killer = spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" });
+        killer.once("exit", () => resolve());
+        killer.once("error", () => resolve());
+      } else {
+        child.kill("SIGTERM");
+        resolve();
+      }
+    };
     const reportWatcher = setInterval(async () => {
       try {
-        await Promise.all([
-          access(`${prefix}.report.html`),
-          access(`${prefix}.report.json`),
+        const [html, json] = await Promise.all([
+          readFile(`${prefix}.report.html`, "utf8"),
+          readFile(`${prefix}.report.json`, "utf8"),
         ]);
-        reportReady = true;
-        if (process.platform === "win32") child.kill();
+        JSON.parse(json);
+        if (!html.trimEnd().endsWith("</html>")) return;
+        const sizes = `${html.length}:${json.length}`;
+        stableWrites = sizes === previousSizes ? stableWrites + 1 : 0;
+        previousSizes = sizes;
+        if (stableWrites >= 2 && !reportComplete) {
+          reportComplete = true;
+          reportGraceTimer = setTimeout(() => {
+            if (child.exitCode === null) finishAfterVerifiedReports();
+          }, 15_000);
+        }
       } catch {
-        // Wait until Lighthouse has finished writing both report formats.
+        // Wait until both reports are complete and parseable.
       }
-    }, 500);
-    child.once("error", reject);
-    child.once("exit", (code) => {
+    }, 1_000);
+    const timeout = setTimeout(() => {
       clearInterval(reportWatcher);
-      if (code === 0 || reportReady) resolve();
+      if (reportComplete) {
+        finishAfterVerifiedReports();
+      } else {
+        child.kill();
+        reject(new Error(`Lighthouse timed out before completing reports for ${route}`));
+      }
+    }, 180_000);
+    child.once("error", (error) => {
+      clearTimeout(timeout);
+      clearInterval(reportWatcher);
+      clearTimeout(reportGraceTimer);
+      reject(error);
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timeout);
+      clearInterval(reportWatcher);
+      if (code === 0 || (terminatingAfterReport && reportComplete)) resolve();
       else reject(new Error(`Lighthouse failed for ${route} (exit ${code})`));
     });
   });
@@ -112,7 +133,7 @@ await mkdir(path.join(outputDir, runId), { recursive: true });
 const server = spawn(
   process.execPath,
   [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "--hostname", "127.0.0.1", "--port", String(port)],
-  { cwd: root, stdio: "ignore", windowsHide: true },
+  { cwd: root, stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
 );
 
 let thresholdFailure = false;

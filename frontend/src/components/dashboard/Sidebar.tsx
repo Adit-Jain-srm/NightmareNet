@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { useVisitTracker } from "../../hooks/useVisitTracker";
 
 const SidebarCustomOrder = lazy(() =>
@@ -43,6 +43,21 @@ export type DashboardSectionKey =
   | "ci"
   | "settings";
 
+class CustomOrderErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
+
 interface NavGroup {
   label: string;
   items: { key: DashboardSectionKey; label: string; icon: React.ReactNode; badge?: string }[];
@@ -81,6 +96,57 @@ const NAV: NavGroup[] = [
 
 const ALL_ITEMS = NAV.flatMap((g) => g.items);
 const VALID_KEYS = ALL_ITEMS.map((i) => i.key);
+
+function StaticOrderList({
+  items,
+  activeSection,
+  collapsed,
+  onSectionChange,
+}: {
+  items: NavGroup["items"];
+  activeSection: DashboardSectionKey;
+  collapsed: boolean;
+  onSectionChange: (key: DashboardSectionKey) => void;
+}) {
+  return (
+    <div className="mt-2">
+      {!collapsed && (
+        <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-slate-300">
+          Your Top Views
+        </p>
+      )}
+      <ul className="space-y-0.5">
+        {items.map((item) => {
+          const active = activeSection === item.key;
+          return (
+            <li key={item.key}>
+              <button
+                type="button"
+                onClick={() => onSectionChange(item.key)}
+                className={[
+                  "group relative flex min-h-[44px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neural/50 md:min-h-0 md:py-1.5",
+                  active ? "bg-neural/[0.08] text-neural" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200",
+                ].join(" ")}
+                aria-label={collapsed ? item.label : undefined}
+                aria-current={active ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
+              >
+                {active && <span className="absolute left-0 top-1.5 h-5 w-0.5 rounded-r bg-neural shadow-glow-sm-neural" />}
+                <span className="flex h-5 w-5 items-center justify-center">{item.icon}</span>
+                {!collapsed && (
+                  <>
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.badge && <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">{item.badge}</span>}
+                  </>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 export interface SidebarProps {
   activeSection: DashboardSectionKey;
@@ -198,37 +264,21 @@ export function Sidebar({
 
         <nav className="flex-1 overflow-y-auto px-2 py-3">
           {displayItems ? (
-            <Suspense
-              fallback={
-                <ul className="mt-2 space-y-0.5">
-                  {displayItems.map((item) => (
-                    <li key={item.key}>
-                      <button
-                        type="button"
-                        onClick={() => onSectionChange(item.key)}
-                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-slate-400 hover:bg-white/[0.04] hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neural/50 md:min-h-0 md:py-1.5"
-                        aria-label={collapsed ? item.label : undefined}
-                        aria-current={activeSection === item.key ? "page" : undefined}
-                        title={collapsed ? item.label : undefined}
-                      >
-                        <span className="flex h-5 w-5 items-center justify-center">
-                          {item.icon}
-                        </span>
-                        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              }
+            <CustomOrderErrorBoundary
+              fallback={<StaticOrderList items={displayItems} activeSection={activeSection} collapsed={collapsed} onSectionChange={onSectionChange} />}
             >
-              <SidebarCustomOrder
-                items={displayItems}
-                activeSection={activeSection}
-                collapsed={collapsed}
-                onSectionChange={onSectionChange}
-                onReorder={setCustomOrder}
-              />
-            </Suspense>
+              <Suspense
+                fallback={<StaticOrderList items={displayItems} activeSection={activeSection} collapsed={collapsed} onSectionChange={onSectionChange} />}
+              >
+                <SidebarCustomOrder
+                  items={displayItems}
+                  activeSection={activeSection}
+                  collapsed={collapsed}
+                  onSectionChange={onSectionChange}
+                  onReorder={setCustomOrder}
+                />
+              </Suspense>
+            </CustomOrderErrorBoundary>
           ) : (
             NAV.map((group, gi) => (
               <div key={group.label} className={gi > 0 ? "mt-4" : ""}>
