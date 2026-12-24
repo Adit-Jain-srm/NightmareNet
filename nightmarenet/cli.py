@@ -837,11 +837,8 @@ def cmd_transfer(args: argparse.Namespace) -> int:
             model.save_pretrained(out_dir)
             logger.info("Model saved to %s", out_dir)
 
-        except Exception as e:
-            import traceback
-
-            traceback.print_exc()
-            logger.error("Error during transfer fine-tuning: %s", e)
+        except Exception:
+            logger.exception("Error during transfer fine-tuning")
             return 1
     else:
         logger.error("Invalid arguments for transfer command.")
