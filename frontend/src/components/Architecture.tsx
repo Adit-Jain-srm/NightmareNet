@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Sun, Moon, Skull, Minimize2, ArrowRight, RefreshCw } from "lucide-react";
 
 const phases = [

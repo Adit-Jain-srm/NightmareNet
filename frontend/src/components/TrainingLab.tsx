@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Settings2, Loader2, CheckCircle2, AlertTriangle, Brain, Moon, Skull, Minimize2, Zap } from "lucide-react";
 import { previewTrainingConfig, type TrainingConfigResponse } from "@/lib/api";
 import { LiveRegion } from "@/components/a11y/LiveRegion";

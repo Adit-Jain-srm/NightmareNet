@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Upload, CheckCircle2, X, Loader2, AlertCircle, Zap, Shield } from "lucide-react";
 import { uploadTextFile, type UploadResponse } from "@/lib/api";
 

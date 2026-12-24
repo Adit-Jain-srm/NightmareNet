@@ -9,6 +9,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { domMax, LazyMotion } from "framer-motion";
 
 type Theme = "dark" | "light" | "system";
 type ResolvedTheme = "dark" | "light";
@@ -85,17 +86,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme(next);
   }, [resolvedTheme, setTheme]);
 
-  if (!mounted) {
-    return <>{children}</>;
-  }
-
-  return (
+  const content = mounted ? (
     <ThemeContext.Provider
       value={{ theme, resolvedTheme, setTheme, toggleTheme }}
     >
       {children}
     </ThemeContext.Provider>
+  ) : (
+    children
   );
+
+  return <LazyMotion features={domMax}>{content}</LazyMotion>;
 }
 
 export function useTheme() {

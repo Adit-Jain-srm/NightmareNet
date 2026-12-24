@@ -4,20 +4,6 @@ import React from "react";
 import Hero from "@/components/Hero";
 import QuickStart from "@/components/QuickStart";
 
-// Mock GSAP and @gsap/react to prevent layout/animation errors in JSDOM
-vi.mock("gsap", () => ({
-  default: {
-    registerPlugin: vi.fn(),
-    to: vi.fn(),
-  },
-}));
-
-vi.mock("@gsap/react", () => ({
-  useGSAP: vi.fn(() => {
-    // We intentionally don't execute the callback to avoid GSAP manipulating missing JSDOM nodes
-  }),
-}));
-
 // Mock framer-motion to avoid SVG animation/IntersectionObserver issues in tests
 describe("Landing Page Components", () => {
   const originalClipboard = navigator.clipboard;

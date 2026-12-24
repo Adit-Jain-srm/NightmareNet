@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
+import { m as motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
 import {
   Sparkles,
   Zap,

@@ -90,17 +90,21 @@ const motionValue = (initial: unknown = 0) => {
   };
 };
 
+const motionMock = new Proxy(
+  {},
+  {
+    get: (_target, prop: string | symbol) => {
+      if (typeof prop !== "string") return undefined;
+      return createMotionTag(prop);
+    },
+  },
+);
+
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children?: React.ReactNode }) => children ?? null,
-  motion: new Proxy(
-    {},
-    {
-      get: (_target, prop: string | symbol) => {
-        if (typeof prop !== "string") return undefined;
-        return createMotionTag(prop);
-      },
-    }
-  ),
+  LazyMotion: ({ children }: { children?: React.ReactNode }) => children ?? null,
+  motion: motionMock,
+  m: motionMock,
   useReducedMotion: () => false,
   useAnimation: () => ({
     start: vi.fn(),

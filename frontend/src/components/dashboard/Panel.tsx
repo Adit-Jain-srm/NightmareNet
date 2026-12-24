@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import type { ReactNode } from "react";
 
 export interface PanelProps {
@@ -36,12 +35,10 @@ export function Panel({
   delayMs = 0,
 }: PanelProps) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut", delay: delayMs / 1000 }}
+    <section
+      style={{ animationDelay: `${delayMs}ms` }}
       className={[
-        "relative flex h-full flex-col overflow-hidden rounded-xl",
+        "animate-dashboard-enter relative flex h-full flex-col overflow-hidden rounded-xl",
         "border border-white/[0.06] hover:border-white/[0.12]",
         "dashboard-panel bg-[rgba(2,6,23,0.72)] backdrop-blur-[12px] backdrop-saturate-[1.15]",
         "shadow-panel",
@@ -78,6 +75,6 @@ export function Panel({
           {footer}
         </footer>
       )}
-    </motion.section>
+    </section>
   );
 }

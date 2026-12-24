@@ -1,13 +1,9 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { m as motion } from "framer-motion";
 import { ChevronDown, ArrowRight, Zap, LayoutDashboard } from "lucide-react";
 import Logo from "./Logo";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-
-gsap.registerPlugin(useGSAP);
 
 const WORDS = ["Dream", "Nightmare", "Compress", "Evolve"];
 
@@ -62,23 +58,9 @@ const stats = [
 
 export default function Hero() {
   const typedWord = useTypewriter(WORDS, 80, 2500);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useGSAP(() => {
-    gsap.to(".hero-orb-1", {
-      x: 30, y: -20, duration: 8, ease: "sine.inOut", repeat: -1, yoyo: true,
-    });
-    gsap.to(".hero-orb-2", {
-      x: -25, y: 15, duration: 10, ease: "sine.inOut", repeat: -1, yoyo: true,
-    });
-    gsap.to(".hero-orb-3", {
-      x: 15, y: 25, duration: 12, ease: "sine.inOut", repeat: -1, yoyo: true,
-    });
-  }, { scope: containerRef });
 
   return (
     <section
-      ref={containerRef}
       aria-labelledby="hero-heading"
       className="relative min-h-screen flex flex-col items-center justify-center px-6 overflow-hidden"
     >

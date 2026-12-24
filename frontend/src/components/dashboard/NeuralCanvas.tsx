@@ -37,8 +37,8 @@ export function NeuralCanvas() {
   const reducedMotionRef = useRef(false);
 
   const getParticleCount = useCallback(() => {
-    if (typeof window === "undefined") return 80;
-    return window.innerWidth < 768 ? 80 : 150;
+    if (typeof window === "undefined") return 48;
+    return window.innerWidth < 768 ? 48 : 80;
   }, []);
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export function NeuralCanvas() {
       canvas.width = width;
       canvas.height = height;
 
-      const count = window.innerWidth < 768 ? 80 : 150;
+      const count = getParticleCount();
       while (particlesRef.current.length < count) {
         particlesRef.current.push(createParticle(width, height));
       }
@@ -75,24 +75,24 @@ export function NeuralCanvas() {
       }
     };
 
-    resize();
+    canvas.width = width;
+    canvas.height = height;
     const count = getParticleCount();
     particlesRef.current = Array.from({ length: count }, () =>
       createParticle(width, height)
     );
 
-    let paused = false;
-    const handleVisibility = () => {
-      paused = document.hidden;
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("resize", resize);
+    let paused = document.hidden;
+    let lastFrameTime = 0;
+    const frameInterval = 1000 / 30;
 
-    const draw = () => {
-      if (paused) {
+    const draw = (time: number) => {
+      if (paused) return;
+      if (time - lastFrameTime < frameInterval) {
         animFrameRef.current = requestAnimationFrame(draw);
         return;
       }
+      lastFrameTime = time;
 
       timeRef.current += 0.01;
       ctx.clearRect(0, 0, width, height);
@@ -144,7 +144,19 @@ export function NeuralCanvas() {
       animFrameRef.current = requestAnimationFrame(draw);
     };
 
-    animFrameRef.current = requestAnimationFrame(draw);
+    const handleVisibility = () => {
+      paused = document.hidden;
+      if (paused) {
+        cancelAnimationFrame(animFrameRef.current);
+      } else {
+        lastFrameTime = 0;
+        animFrameRef.current = requestAnimationFrame(draw);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("resize", resize);
+
+    if (!paused) animFrameRef.current = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(animFrameRef.current);

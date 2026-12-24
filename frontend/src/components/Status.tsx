@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import {
   Wifi, WifiOff, RefreshCw, Server, Tag, TestTube2, Clock,
   Zap, Moon, Skull, Shield, GitCompareArrows, Settings2, Upload,

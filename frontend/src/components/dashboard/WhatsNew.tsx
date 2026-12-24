@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Button } from "../ui/Button";
 import { IconSparkle } from "./icons";

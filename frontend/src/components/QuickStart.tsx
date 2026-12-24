@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Terminal, Copy, Check, ArrowRight, Package, Code2, Zap } from "lucide-react";
 
 const TABS = [
