@@ -486,10 +486,6 @@ def generate_pdf(
 
     # Content sections
     _create_robustness_section(report, story, styles)
-    _create_artifact_integrity_section(report, story, styles)
-    _create_environment_section(report, story, styles)
-    _create_eu_ai_act_section(report, story, styles)
-    _create_nist_section(report, story, styles)
     story.append(PageBreak())
     _create_artifact_integrity_section(report, story, styles)
     story.append(PageBreak())

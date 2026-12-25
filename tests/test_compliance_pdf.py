@@ -450,3 +450,198 @@ def test_pdf_signing_fallback_on_signing_error(
 
     assert Path(pdf_path).exists()
     assert Path(pdf_path).stat().st_size > 0
+
+
+def _assert_story_sections_once_in_order(
+    story: list[object],
+    *,
+    page_break_cls: type,
+    paragraph_cls: type,
+    table_cls: type,
+    get_table_rows,
+) -> None:
+    """Assert TOC entries and content section headings each appear once with PageBreaks."""
+    toc_heading_idx = next(
+        idx
+        for idx, item in enumerate(story)
+        if isinstance(item, paragraph_cls)
+        and item.style.name == "Heading2"
+        and item.text == "Table of Contents"
+    )
+    assert toc_heading_idx > 0 and isinstance(story[toc_heading_idx - 1], page_break_cls), (
+        "Expected PageBreak separating cover page from Table of Contents"
+    )
+
+    toc_table = next(item for item in story[toc_heading_idx + 1 :] if isinstance(item, table_cls))
+    expected_toc = [
+        ["1. Robustness Metrics", "3"],
+        ["2. Artifact Integrity", "4"],
+        ["3. Runtime Environment", "5"],
+        ["4. EU AI Act Article 15 Mapping", "6"],
+        ["5. NIST AI RMF Mapping", "7"],
+        ["6. Appendix: Raw Metrics", "8"],
+    ]
+    assert get_table_rows(toc_table) == expected_toc
+
+    toc_table_idx = story.index(toc_table)
+    assert isinstance(story[toc_table_idx + 1], page_break_cls)
+
+    body_story = story[toc_table_idx + 2 :]
+    content_headings = [
+        (idx, item.text)
+        for idx, item in enumerate(body_story)
+        if isinstance(item, paragraph_cls) and item.style.name == "Heading2"
+    ]
+    expected_headings = [
+        "Robustness Metrics",
+        "Artifact Integrity",
+        "Runtime Environment",
+        "EU AI Act Article 15 Mapping",
+        "NIST AI RMF Mapping",
+        "Appendix: Raw Metrics",
+    ]
+    assert [text for _, text in content_headings] == expected_headings
+
+    # Robustness starts immediately after the TOC PageBreak; each later section has its own.
+    assert content_headings[0][0] == 0
+    for heading_idx, heading_text in content_headings[1:]:
+        assert isinstance(body_story[heading_idx - 1], page_break_cls), (
+            f"Expected PageBreak immediately before {heading_text!r}"
+        )
+
+    assert sum(isinstance(item, page_break_cls) for item in story) == 7
+
+
+def test_generate_pdf_renders_each_section_once_in_order_without_reportlab(
+    sample_config,
+    sample_comparison,
+    sample_model_file,
+    tmp_path,
+    monkeypatch,
+):
+    """Test section deduplication, ordering, and PageBreaks without optional PDF extras."""
+    from types import SimpleNamespace
+
+    import nightmarenet.compliance.pdf_builder as pdf_builder
+
+    captured_stories: list[list[object]] = []
+
+    class StubPageBreak:
+        pass
+
+    class StubSpacer:
+        def __init__(self, width, height):
+            self.width = width
+            self.height = height
+
+    class StubParagraph:
+        def __init__(self, text, style):
+            self.text = text
+            self.style = style
+
+    class StubTable:
+        def __init__(self, data, colWidths=None):  # noqa: N803
+            self.data = data
+
+        def setStyle(self, style):  # noqa: N802
+            pass
+
+    class StubDoc:
+        def __init__(self, buf, **_kwargs):
+            self.buf = buf
+
+        def build(self, flowables):
+            captured_stories.append(list(flowables))
+            self.buf.write(b"%PDF-stub")
+
+    def stub_style(name, parent=None, **_kwargs):
+        return SimpleNamespace(name=name, parent=parent, fontName="", fontSize=0, leading=0)
+
+    def stub_styles():
+        return {
+            name: SimpleNamespace(name=name, fontName="", fontSize=0, leading=0)
+            for name in ("Heading1", "Heading2", "Heading3", "Normal", "Code")
+        }
+
+    monkeypatch.setattr(pdf_builder, "REPORTLAB_AVAILABLE", True)
+    monkeypatch.setattr(pdf_builder, "PYHANKO_AVAILABLE", False)
+    monkeypatch.setattr(pdf_builder, "TA_CENTER", 1, raising=False)
+    monkeypatch.setattr(pdf_builder, "letter", (612, 792), raising=False)
+    monkeypatch.setattr(pdf_builder, "inch", 72, raising=False)
+    monkeypatch.setattr(pdf_builder, "PageBreak", StubPageBreak, raising=False)
+    monkeypatch.setattr(pdf_builder, "Spacer", StubSpacer, raising=False)
+    monkeypatch.setattr(pdf_builder, "Paragraph", StubParagraph, raising=False)
+    monkeypatch.setattr(pdf_builder, "Table", StubTable, raising=False)
+    monkeypatch.setattr(pdf_builder, "ParagraphStyle", stub_style, raising=False)
+    monkeypatch.setattr(pdf_builder, "getSampleStyleSheet", stub_styles, raising=False)
+    monkeypatch.setattr(pdf_builder, "SimpleDocTemplate", StubDoc, raising=False)
+
+    pdf_path = generate_pdf(
+        config=sample_config,
+        comparison=sample_comparison,
+        model_path=sample_model_file,
+        output_dir=str(tmp_path / "output_sections_stub"),
+    )
+
+    assert Path(pdf_path).exists()
+    assert len(captured_stories) == 1
+    _assert_story_sections_once_in_order(
+        captured_stories[0],
+        page_break_cls=StubPageBreak,
+        paragraph_cls=StubParagraph,
+        table_cls=StubTable,
+        get_table_rows=lambda t: t.data,
+    )
+
+
+def test_generate_pdf_renders_each_section_once_in_order(
+    sample_config,
+    sample_comparison,
+    sample_model_file,
+    tmp_path,
+    monkeypatch,
+):
+    """Test that each compliance section appears once in TOC order after a PageBreak."""
+    import nightmarenet.compliance.pdf_builder as pdf_builder
+
+    if not pdf_builder.REPORTLAB_AVAILABLE:
+        pytest.skip("reportlab not installed")
+
+    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Table
+
+    captured_stories: list[list[object]] = []
+    table_rows: dict[int, list[list[str]]] = {}
+    original_build = SimpleDocTemplate.build
+    original_table = pdf_builder.Table
+
+    def capture_build(self, flowables, *args, **kwargs):
+        captured_stories.append(list(flowables))
+        return original_build(self, flowables, *args, **kwargs)
+
+    def capture_table(data, *args, **kwargs):
+        table = original_table(data, *args, **kwargs)
+        table_rows[id(table)] = data
+        return table
+
+    monkeypatch.setattr(SimpleDocTemplate, "build", capture_build)
+    monkeypatch.setattr(pdf_builder, "Table", capture_table)
+
+    pdf_path = generate_pdf(
+        config=sample_config,
+        comparison=sample_comparison,
+        model_path=sample_model_file,
+        output_dir=str(tmp_path / "output_sections"),
+    )
+
+    assert Path(pdf_path).exists()
+    with open(pdf_path, "rb") as f:
+        assert f.read(4) == b"%PDF"
+
+    assert len(captured_stories) == 1
+    _assert_story_sections_once_in_order(
+        captured_stories[0],
+        page_break_cls=PageBreak,
+        paragraph_cls=Paragraph,
+        table_cls=Table,
+        get_table_rows=lambda t: table_rows[id(t)],
+    )
