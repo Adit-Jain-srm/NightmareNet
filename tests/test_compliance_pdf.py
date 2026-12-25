@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
@@ -450,3 +451,277 @@ def test_pdf_signing_fallback_on_signing_error(
 
     assert Path(pdf_path).exists()
     assert Path(pdf_path).stat().st_size > 0
+
+
+def _extract_pdf_page_texts(pdf_bytes: bytes) -> list[str]:
+    """Extract per-page text strings from a ReportLab-generated PDF using stdlib only."""
+    import base64
+    import re
+    import zlib
+
+    objs = {
+        int(m.group(1)): m.group(2)
+        for m in re.finditer(rb"(\d+)\s+0\s+obj\b(.*?)endobj", pdf_bytes, re.S)
+    }
+    kids_matches = re.findall(rb"/Kids\s*\[([^\]]+)\]", pdf_bytes)
+    assert kids_matches, "No /Kids page tree found in PDF"
+    page_ids = [int(x) for x in re.findall(rb"(\d+)\s+0\s+R", kids_matches[-1])]
+
+    def _unescape(match: re.Match[bytes]) -> bytes:
+        token = match.group(1)
+        return {b"(": b"(", b")": b")", b"\\": b"\\"}.get(token, token)
+
+    pages: list[str] = []
+    for pid in page_ids:
+        contents_match = re.search(rb"/Contents\s+(\d+)\s+0\s+R", objs[pid])
+        assert contents_match, f"No /Contents stream for page object {pid}"
+        stream_obj = objs[int(contents_match.group(1))]
+        stream_match = re.search(rb"stream\r?\n(.*?)\r?\n?endstream", stream_obj, re.S)
+        assert stream_match, f"No stream data for contents object {contents_match.group(1)!r}"
+        data = stream_match.group(1)
+        filters = re.findall(rb"/(ASCII85Decode|FlateDecode)\b", stream_obj.split(b"stream", 1)[0])
+        for flt in filters:
+            if flt == b"ASCII85Decode":
+                data = base64.a85decode(data.strip(), adobe=True)
+            elif flt == b"FlateDecode":
+                data = zlib.decompress(data)
+        lines = [
+            re.sub(rb"\\([()\\])", _unescape, m.group(1)).decode("latin-1")
+            for m in re.finditer(rb"\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj", data)
+        ]
+        pages.append("\n".join(lines))
+    return pages
+
+
+def _assert_story_sections_once_in_order(
+    story: list[object],
+    *,
+    page_break_cls: type,
+    paragraph_cls: type,
+    table_cls: type,
+    get_table_rows,
+    page_texts: Optional[list[str]] = None,
+) -> None:
+    """Assert TOC entries and content section headings each appear once with PageBreaks."""
+    toc_heading_idx = next(
+        idx
+        for idx, item in enumerate(story)
+        if isinstance(item, paragraph_cls)
+        and item.style.name == "Heading2"
+        and item.text == "Table of Contents"
+    )
+    assert toc_heading_idx > 0 and isinstance(story[toc_heading_idx - 1], page_break_cls), (
+        "Expected PageBreak separating cover page from Table of Contents"
+    )
+
+    toc_table = next(item for item in story[toc_heading_idx + 1 :] if isinstance(item, table_cls))
+    toc_rows = get_table_rows(toc_table)
+
+    toc_table_idx = story.index(toc_table)
+    assert isinstance(story[toc_table_idx + 1], page_break_cls)
+
+    body_story = story[toc_table_idx + 2 :]
+    content_headings = [
+        (idx, item.text)
+        for idx, item in enumerate(body_story)
+        if isinstance(item, paragraph_cls) and item.style.name == "Heading2"
+    ]
+    expected_headings = [
+        "Robustness Metrics",
+        "Artifact Integrity",
+        "Runtime Environment",
+        "EU AI Act Article 15 Mapping",
+        "NIST AI RMF Mapping",
+        "Appendix: Raw Metrics",
+    ]
+    assert [text for _, text in content_headings] == expected_headings
+    assert [row[0] for row in toc_rows] == [
+        f"{idx}. {heading}" for idx, heading in enumerate(expected_headings, start=1)
+    ]
+
+    # Robustness starts immediately after the TOC PageBreak; each later section has its own.
+    assert content_headings[0][0] == 0
+    for heading_idx, heading_text in content_headings[1:]:
+        assert isinstance(body_story[heading_idx - 1], page_break_cls), (
+            f"Expected PageBreak immediately before {heading_text!r}"
+        )
+
+    if page_texts is None:
+        # Without ReportLab rendering, derive expected page numbers from story PageBreaks.
+        page_num = 1
+        heading_pages: dict[str, int] = {}
+        for item in story:
+            if isinstance(item, page_break_cls):
+                page_num += 1
+            elif (
+                isinstance(item, paragraph_cls)
+                and item.style.name == "Heading2"
+                and item.text in expected_headings
+            ):
+                heading_pages[item.text] = page_num
+        for toc_label, listed_page_str in toc_rows:
+            heading = toc_label.split(". ", 1)[1]
+            assert heading_pages[heading] == int(listed_page_str), (
+                f"TOC lists {heading!r} on page {listed_page_str}, "
+                f"but story places it on page {heading_pages[heading]}"
+            )
+    else:
+        toc_page_num = 2
+        toc_lines = page_texts[toc_page_num - 1].splitlines()
+        assert "Table of Contents" in toc_lines
+        for toc_label, listed_page_str in toc_rows:
+            label_idx = toc_lines.index(toc_label)
+            assert toc_lines[label_idx + 1] == listed_page_str, (
+                f"Rendered TOC page mismatch for {toc_label!r}: "
+                f"expected {listed_page_str!r}, got {toc_lines[label_idx + 1]!r}"
+            )
+            heading = toc_label.split(". ", 1)[1]
+            listed_page = int(listed_page_str)
+            matching_pages = [
+                num
+                for num, text in enumerate(page_texts, start=1)
+                if num != toc_page_num and heading in text.splitlines()
+            ]
+            assert matching_pages == [listed_page], (
+                f"Expected heading {heading!r} only on rendered page {listed_page}, "
+                f"found on {matching_pages}"
+            )
+
+    assert sum(isinstance(item, page_break_cls) for item in story) == 7
+
+
+def test_generate_pdf_renders_each_section_once_in_order_without_reportlab(
+    sample_config,
+    sample_comparison,
+    sample_model_file,
+    tmp_path,
+    monkeypatch,
+):
+    """Test section deduplication, ordering, and PageBreaks without optional PDF extras."""
+    from types import SimpleNamespace
+
+    import nightmarenet.compliance.pdf_builder as pdf_builder
+
+    captured_stories: list[list[object]] = []
+
+    class StubPageBreak:
+        pass
+
+    class StubSpacer:
+        def __init__(self, width, height):
+            self.width = width
+            self.height = height
+
+    class StubParagraph:
+        def __init__(self, text, style):
+            self.text = text
+            self.style = style
+
+    class StubTable:
+        def __init__(self, data, colWidths=None):  # noqa: N803
+            self.data = data
+
+        def setStyle(self, style):  # noqa: N802
+            pass
+
+    class StubDoc:
+        def __init__(self, buf, **_kwargs):
+            self.buf = buf
+
+        def build(self, flowables):
+            captured_stories.append(list(flowables))
+            self.buf.write(b"%PDF-stub")
+
+    def stub_style(name, parent=None, **_kwargs):
+        return SimpleNamespace(name=name, parent=parent, fontName="", fontSize=0, leading=0)
+
+    def stub_styles():
+        return {
+            name: SimpleNamespace(name=name, fontName="", fontSize=0, leading=0)
+            for name in ("Heading1", "Heading2", "Heading3", "Normal", "Code")
+        }
+
+    monkeypatch.setattr(pdf_builder, "REPORTLAB_AVAILABLE", True)
+    monkeypatch.setattr(pdf_builder, "PYHANKO_AVAILABLE", False)
+    monkeypatch.setattr(pdf_builder, "TA_CENTER", 1, raising=False)
+    monkeypatch.setattr(pdf_builder, "letter", (612, 792), raising=False)
+    monkeypatch.setattr(pdf_builder, "inch", 72, raising=False)
+    monkeypatch.setattr(pdf_builder, "PageBreak", StubPageBreak, raising=False)
+    monkeypatch.setattr(pdf_builder, "Spacer", StubSpacer, raising=False)
+    monkeypatch.setattr(pdf_builder, "Paragraph", StubParagraph, raising=False)
+    monkeypatch.setattr(pdf_builder, "Table", StubTable, raising=False)
+    monkeypatch.setattr(pdf_builder, "ParagraphStyle", stub_style, raising=False)
+    monkeypatch.setattr(pdf_builder, "getSampleStyleSheet", stub_styles, raising=False)
+    monkeypatch.setattr(pdf_builder, "SimpleDocTemplate", StubDoc, raising=False)
+
+    pdf_path = generate_pdf(
+        config=sample_config,
+        comparison=sample_comparison,
+        model_path=sample_model_file,
+        output_dir=str(tmp_path / "output_sections_stub"),
+    )
+
+    assert Path(pdf_path).exists()
+    assert len(captured_stories) == 1
+    _assert_story_sections_once_in_order(
+        captured_stories[0],
+        page_break_cls=StubPageBreak,
+        paragraph_cls=StubParagraph,
+        table_cls=StubTable,
+        get_table_rows=lambda t: t.data,
+    )
+
+
+def test_generate_pdf_renders_each_section_once_in_order(
+    sample_config,
+    sample_comparison,
+    sample_model_file,
+    tmp_path,
+    monkeypatch,
+):
+    """Test that each compliance section appears once in TOC order after a PageBreak."""
+    import nightmarenet.compliance.pdf_builder as pdf_builder
+
+    if not pdf_builder.REPORTLAB_AVAILABLE:
+        pytest.skip("reportlab not installed")
+
+    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Table
+
+    captured_stories: list[list[object]] = []
+    table_rows: dict[int, list[list[str]]] = {}
+    original_build = SimpleDocTemplate.build
+    original_table = pdf_builder.Table
+
+    def capture_build(self, flowables, *args, **kwargs):
+        captured_stories.append(list(flowables))
+        return original_build(self, flowables, *args, **kwargs)
+
+    def capture_table(data, *args, **kwargs):
+        table = original_table(data, *args, **kwargs)
+        table_rows[id(table)] = data
+        return table
+
+    monkeypatch.setattr(pdf_builder, "PYHANKO_AVAILABLE", False)
+    monkeypatch.setattr(SimpleDocTemplate, "build", capture_build)
+    monkeypatch.setattr(pdf_builder, "Table", capture_table)
+
+    pdf_path = generate_pdf(
+        config=sample_config,
+        comparison=sample_comparison,
+        model_path=sample_model_file,
+        output_dir=str(tmp_path / "output_sections"),
+    )
+
+    assert Path(pdf_path).exists()
+    pdf_bytes = Path(pdf_path).read_bytes()
+    assert pdf_bytes[:4] == b"%PDF"
+
+    assert len(captured_stories) == 1
+    _assert_story_sections_once_in_order(
+        captured_stories[0],
+        page_break_cls=PageBreak,
+        paragraph_cls=Paragraph,
+        table_cls=Table,
+        get_table_rows=lambda t: table_rows[id(t)],
+        page_texts=_extract_pdf_page_texts(pdf_bytes),
+    )
