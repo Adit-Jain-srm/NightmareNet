@@ -16,6 +16,8 @@ from nightmarenet.api.rate_limiting import (
 @pytest.fixture(autouse=True)
 def clean_limits():
     clear_rate_limits()
+    yield
+    clear_rate_limits()
 
 
 @pytest.fixture
@@ -135,3 +137,21 @@ def test_in_memory_fallback_when_redis_fails():
         assert exceeded is False
         assert headers["X-RateLimit-Limit"] == "5"
         assert headers["X-RateLimit-Remaining"] == "4"
+
+
+def test_credentials_are_not_stored_in_counter_keys():
+    from nightmarenet.api.rate_limiting import _in_memory_db
+
+    for credential_header, credential in (
+        ("X-API-Key", "secret-api-key-value"),
+        ("Authorization", "Bearer secret-bearer-value"),
+    ):
+        request = mock.MagicMock(spec=Request)
+        request.headers = {credential_header: credential}
+        request.client = mock.MagicMock(host="127.0.0.1")
+        with mock.patch("nightmarenet.api.rate_limiting.get_redis_client", return_value=None):
+            asyncio.run(enforce_rate_limit(request, "STRICT"))
+
+    serialized_keys = " ".join(_in_memory_db)
+    assert "secret-api-key-value" not in serialized_keys
+    assert "secret-bearer-value" not in serialized_keys

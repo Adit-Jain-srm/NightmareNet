@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import os
 import re
@@ -174,17 +175,17 @@ async def enforce_rate_limit(request: Request, tier_name: str) -> Tuple[bool, Di
     limit = tier["limit"]
     window = tier["window"]
 
-    # Identify client
+    # Use a one-way digest so credentials never become counter keys in Redis
+    # or process memory. API keys and bearer tokens are assumed high entropy.
     client_id = None
-    # 1. API Key
     api_key = request.headers.get("X-API-Key")
     if api_key:
-        client_id = f"apikey:{api_key}"
+        client_id = f"apikey:{hashlib.sha256(api_key.encode()).hexdigest()}"
     else:
-        # 2. Bearer token
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
-            client_id = f"token:{auth_header[7:]}"
+            token = auth_header[7:]
+            client_id = f"token:{hashlib.sha256(token.encode()).hexdigest()}"
 
     if not client_id:
         # 3. Client IP

@@ -38,6 +38,17 @@ def client():
                 yield c
 
 
+@pytest.fixture(autouse=True)
+def isolate_shared_rate_limits():
+    from nightmarenet.api.rate_limiting import clear_rate_limits
+
+    clear_rate_limits()
+    server_app_module.reset_shutdown_state()
+    yield
+    server_app_module.reset_shutdown_state()
+    clear_rate_limits()
+
+
 def test_hosted_health_endpoint_schema_and_version(client: TestClient):
     """Test /api/v1/server/health returns 200 with expected schema and versions."""
     response = client.get("/api/v1/server/health")

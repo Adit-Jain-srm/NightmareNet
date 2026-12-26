@@ -403,9 +403,6 @@ def create_app() -> Optional[Any]:
     _attach_search(app)
     _attach_audit(app)
 
-    if core_app is not None:
-        app.mount("/", core_app)
-
     @app.get("/api/v1/server/health", tags=["System"])
     async def hosted_health() -> Any:
         if _is_shutting_down:
@@ -425,6 +422,9 @@ def create_app() -> Optional[Any]:
                 and os.environ.get("NIGHTMARENET_OIDC_DEFAULT_METADATA_URL")
             ),
         }
+
+    if core_app is not None:
+        app.mount("/", core_app)
 
     return app
 
