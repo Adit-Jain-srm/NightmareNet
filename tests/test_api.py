@@ -582,7 +582,7 @@ class TestUploadEndpoint:
     def test_upload_rejects_too_large(self, monkeypatch):
         import importlib
 
-        api_module = importlib.import_module("nightmarenet.api.app")
+        api_module = importlib.import_module("nightmarenet.api.pipeline")
 
         monkeypatch.setattr(api_module, "_MAX_UPLOAD_BYTES", 10)
         response = client.post(
