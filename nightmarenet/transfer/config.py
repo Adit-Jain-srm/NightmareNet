@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
 import yaml
 
@@ -23,6 +24,24 @@ class TransferConfig:
     output_dir: str = "./output/transfer"
     device: str = "cuda"
     strict_layer_freezing: bool = False
+    lora_rank: Optional[int] = None
+    lora_target_module: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        """Validate the opt-in LoRA configuration."""
+        if self.lora_rank is None:
+            if self.lora_target_module is not None:
+                raise ValueError("lora_target_module requires lora_rank to be set.")
+            return
+
+        if isinstance(self.lora_rank, bool) or not isinstance(self.lora_rank, int):
+            raise ValueError("lora_rank must be a positive integer.")
+        if self.lora_rank <= 0:
+            raise ValueError("lora_rank must be a positive integer.")
+        if not self.lora_target_module or not self.lora_target_module.strip():
+            raise ValueError("lora_target_module is required when lora_rank is set.")
+        if self.freeze_bottom_n > 0:
+            raise ValueError("lora_rank cannot be combined with freeze_bottom_n.")
 
 
 def load_config(path: str | Path) -> TransferConfig:
