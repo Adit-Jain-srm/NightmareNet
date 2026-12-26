@@ -462,7 +462,7 @@ def test_adaptive_scheduler_resume(minimal_config, shared_model_and_tokenizer):
     assert remaining_phases[0] == (0, "nightmare", 1)
 
 
-def test_optimizer_param_group_mismatch(minimal_config, shared_model_and_tokenizer):
+def test_optimizer_param_group_mismatch(minimal_config, shared_model_and_tokenizer, caplog):
     """Test warning logging and skipping optimizer load if param groups mismatch."""
     model, tokenizer = shared_model_and_tokenizer
     trainer1 = Trainer(config=minimal_config, model=model, tokenizer=tokenizer)
@@ -493,11 +493,7 @@ def test_optimizer_param_group_mismatch(minimal_config, shared_model_and_tokeniz
     def on_progress(event):
         trainer2._interrupted = True
 
-    import unittest.mock as mock
-
-    from nightmarenet.training.trainer import logger as trainer_logger
-
-    with mock.patch.object(trainer_logger, "warning") as mock_warning:
+    with caplog.at_level("WARNING", logger="nightmarenet.training.checkpointing"):
         trainer2.train(
             train_dataloader=loader,
             dream_dataloader=loader,
@@ -507,9 +503,13 @@ def test_optimizer_param_group_mismatch(minimal_config, shared_model_and_tokeniz
         )
 
     # Verify warning was logged
-    mock_warning.assert_called_once()
-    call_args = mock_warning.call_args[0]
-    assert "Optimizer param group count mismatch" in call_args[0]
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "nightmarenet.training.checkpointing"
+    ]
+    assert len(warnings) == 1
+    assert "Optimizer param group count mismatch" in warnings[0]
 
 
 def test_checkpoint_version_compatibility(minimal_config, shared_model_and_tokenizer):
