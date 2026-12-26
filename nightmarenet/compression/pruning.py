@@ -7,12 +7,99 @@ or applying bottleneck layers that reduce the model's capacity.
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from copy import deepcopy
+from typing import Any, Dict, List, Optional
 
 import torch
 import torch.nn as nn
 
 logger = logging.getLogger(__name__)
+
+
+def create_reduced_distilbert_student(teacher: nn.Module, layer_ratio: float = 0.5) -> nn.Module:
+    """Clone a DistilBERT classifier with fewer encoder layers.
+
+    The hidden size and classification head are preserved so teacher and
+    student logits have the same class dimension. Only complete encoder layers
+    are removed, which reduces dense parameter count instead of merely
+    introducing zeros.
+    """
+    if not 0.0 < layer_ratio < 1.0:
+        raise ValueError(f"layer_ratio must be in (0, 1), got {layer_ratio}")
+    config = getattr(teacher, "config", None)
+    if getattr(config, "model_type", None) != "distilbert":
+        raise ValueError("Reduced student architecture currently supports DistilBERT only.")
+    teacher_base = getattr(teacher, "distilbert", None)
+    teacher_transformer = getattr(teacher_base, "transformer", None)
+    teacher_layers = getattr(teacher_transformer, "layer", None)
+    if teacher_layers is None:
+        raise ValueError("Expected a DistilBERT sequence-classification model.")
+    if len(teacher_layers) < 2:
+        raise ValueError("DistilBERT teacher must have at least two layers to reduce.")
+
+    student = deepcopy(teacher)
+    for parameter in student.parameters():
+        parameter.requires_grad_(True)
+    student_layer_count = max(1, int(len(teacher_layers) * layer_ratio))
+    if student_layer_count >= len(teacher_layers):
+        raise ValueError(
+            "Reduced DistilBERT student must retain fewer layers than its teacher; "
+            f"teacher has {len(teacher_layers)} layers and ratio {layer_ratio} retains "
+            f"{student_layer_count}."
+        )
+    student_base = getattr(student, "distilbert", None)
+    student_transformer = getattr(student_base, "transformer", None)
+    if student_transformer is None:
+        raise ValueError("Expected a DistilBERT sequence-classification model.")
+    student_transformer.layer = nn.ModuleList(list(student_transformer.layer)[:student_layer_count])
+    student.config.num_hidden_layers = student_layer_count
+    if getattr(student.config, "num_labels", None) != getattr(teacher.config, "num_labels", None):
+        raise RuntimeError("Reduced DistilBERT student changed the classifier output dimension.")
+    if count_dense_parameters(student) >= count_dense_parameters(teacher):
+        raise RuntimeError("Reduced DistilBERT student did not reduce dense parameter count.")
+    return student
+
+
+def count_dense_parameters(model: nn.Module) -> int:
+    """Count all parameter elements, including elements currently set to zero."""
+    return sum(parameter.numel() for parameter in model.parameters())
+
+
+def rebind_optimizer(
+    optimizer: torch.optim.Optimizer, old_model: nn.Module, new_model: nn.Module
+) -> None:
+    """Recreate an optimizer over a replacement model while preserving group options.
+
+    Optimizer state is intentionally reset because the new student has a
+    different parameter structure. The optimizer object itself stays in place
+    so an existing learning-rate scheduler continues to reference it.
+    """
+    old_names: Dict[int, str] = {
+        id(parameter): name for name, parameter in old_model.named_parameters()
+    }
+    new_parameters: Dict[str, nn.Parameter] = dict(new_model.named_parameters())
+    assigned: set[str] = set()
+    groups: List[Dict[str, Any]] = []
+    for group in optimizer.param_groups:
+        group_options = {key: value for key, value in group.items() if key != "params"}
+        parameters: List[nn.Parameter] = []
+        for old_parameter in group["params"]:
+            name = old_names.get(id(old_parameter))
+            if name in new_parameters:
+                parameters.append(new_parameters[name])
+                assigned.add(name)
+        if parameters:
+            groups.append({"params": parameters, **group_options})
+    unassigned = [parameter for name, parameter in new_parameters.items() if name not in assigned]
+    if unassigned:
+        if groups:
+            groups[0]["params"].extend(unassigned)
+        else:
+            groups.append({"params": unassigned})
+
+    replacement = optimizer.__class__(groups, **optimizer.defaults)
+    optimizer.param_groups = replacement.param_groups
+    optimizer.state = replacement.state
 
 
 class MagnitudePruner:
