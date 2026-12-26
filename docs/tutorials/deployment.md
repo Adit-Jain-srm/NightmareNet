@@ -117,6 +117,13 @@ spec:
                 secretKeyRef:
                   name: nightmarenet-api
                   key: NIGHTMARENET_API_KEY
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
           readinessProbe:
             httpGet:
               path: /api/v1/health
@@ -140,6 +147,11 @@ spec:
       targetPort: http
       protocol: TCP
 ```
+
+The resource requests are the scheduler's minimum reservation, and the limits
+cap the API container at one CPU and 1 GiB of memory. Treat these values as
+starting points and adjust them after measuring the workload and available
+cluster capacity.
 
 Apply the manifest and wait for the Deployment to become ready:
 
