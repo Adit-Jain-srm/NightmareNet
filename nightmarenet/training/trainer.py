@@ -254,9 +254,7 @@ class Trainer:
             model_revision = self.model_config.get("revision")
             if model_revision and not has_resume:
                 tokenizer_kwargs["revision"] = model_revision
-            self.tokenizer = AutoTokenizer.from_pretrained(
-                tokenizer_load_path, **tokenizer_kwargs
-            )
+            self.tokenizer = AutoTokenizer.from_pretrained(tokenizer_load_path, **tokenizer_kwargs)
             if self.tokenizer.pad_token is None:
                 self.tokenizer.pad_token = self.tokenizer.eos_token
         else:

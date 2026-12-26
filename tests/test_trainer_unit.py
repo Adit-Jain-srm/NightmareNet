@@ -131,9 +131,7 @@ class TestTrainerUnit(unittest.TestCase):
         mock_model_load.assert_called_once_with(
             "example/model", num_labels=2, revision="model-commit"
         )
-        mock_tokenizer_load.assert_called_once_with(
-            "example/model", revision="model-commit"
-        )
+        mock_tokenizer_load.assert_called_once_with("example/model", revision="model-commit")
 
     def test_vision_wrapper(self):
         base = nn.Linear(5, 2)
