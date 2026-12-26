@@ -16,6 +16,8 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 from transformers import PreTrainedModel
 
+from nightmarenet.transfer.lora import apply_lora
+
 logger = logging.getLogger(__name__)
 
 
@@ -28,11 +30,27 @@ class TransferFineTuner:
         optimizer: torch.optim.Optimizer,
         device: torch.device,
         scaler: Optional[torch.amp.GradScaler] = None,
+        lora_rank: Optional[int] = None,
+        lora_target_module: Optional[str] = None,
     ) -> None:
         self.model = model
         self.optimizer = optimizer
         self.device = device
         self.scaler = scaler
+        self.lora_config: Optional[dict[str, Any]] = None
+
+        if lora_rank is not None:
+            if lora_target_module is None:
+                raise ValueError("lora_target_module is required when lora_rank is set.")
+            adapter = apply_lora(model, lora_target_module, lora_rank)
+            self.optimizer.add_param_group({"params": [adapter.lora_A, adapter.lora_B]})
+            self.lora_config = {
+                "rank": lora_rank,
+                "target_module": lora_target_module,
+                "scaling": 1.0,
+            }
+        elif lora_target_module is not None:
+            raise ValueError("lora_target_module requires lora_rank to be set.")
 
     def _freeze_layers(self, freeze_bottom_n: int) -> bool:
         """Freeze the bottom N layers of the backbone.
@@ -98,6 +116,9 @@ class TransferFineTuner:
         Returns:
             Dictionary with final loss, per-epoch losses, and layer freezing info.
         """
+        if self.lora_config is not None and freeze_bottom_n > 0:
+            raise ValueError("LoRA cannot be combined with freeze_bottom_n.")
+
         self.model.to(self.device)
         self.model.train()
 
@@ -158,9 +179,12 @@ class TransferFineTuner:
         avg_loss = total_loss / max(steps, 1)
         final_epoch_loss = per_epoch_losses[-1] if per_epoch_losses else 0.0
 
-        return {
+        metrics: dict[str, Any] = {
             "avg_loss": avg_loss,
             "final_epoch_loss": final_epoch_loss,
             "per_epoch_losses": per_epoch_losses,
             "layers_frozen": freeze_bottom_n > 0,
         }
+        if self.lora_config is not None:
+            metrics["lora_config"] = self.lora_config
+        return metrics

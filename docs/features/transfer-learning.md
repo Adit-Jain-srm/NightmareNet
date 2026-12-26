@@ -65,10 +65,19 @@ strict_layer_freezing: true       # error if freezable layers cannot be found
 | `output_dir` | `./output/transfer` | Where fine-tuned artifacts are written. |
 | `device` | `cuda` | Training device. |
 | `strict_layer_freezing` | `false` | Raise `RuntimeError` if freezable layers are not found. |
+| `lora_rank` | `null` | Optional positive rank that enables LoRA for one selected linear layer. |
+| `lora_target_module` | `null` | Exact dotted module path to the target `nn.Linear`; required with `lora_rank`. |
 
 Foundation models are stored under `~/.nightmarenet/foundation` by default; override the location with the `NIGHTMARENET_FOUNDATION_DIR` environment variable.
 
 Layer freezing supports BERT-like backbones (`encoder.layer`) and GPT-like backbones (`transformer.h`).
+To enable LoRA, set both `lora_rank` and `lora_target_module` in the transfer YAML, and leave `freeze_bottom_n` at zero. The target is an exact path from `model.named_modules()` and must resolve to `torch.nn.Linear`. When LoRA is enabled, the selected layer is wrapped and all original model parameters are frozen, leaving only the adapter parameters trainable. A missing path or a non-linear target raises an error. The adapter starts with zero residual, so its initial output matches the original linear layer. The CLI merges the trained adapter into the selected layer before saving and writes the full transfer settings, including the LoRA rank and target path, to `transfer_config.json` in the output directory.
+
+```yaml
+freeze_bottom_n: 0
+lora_rank: 8
+lora_target_module: "classifier"
+```
 
 ---
 
@@ -107,6 +116,8 @@ fine_tuner.run(
     strict_layer_freezing=False,
 ) -> dict   # {avg_loss, final_epoch_loss, per_epoch_losses, layers_frozen}
 ```
+
+`TransferFineTuner` also accepts `lora_rank` and `lora_target_module`. For a merge-parity check, `merge_lora_layers(model)` merges adapter weights into the wrapped linear layers and replaces the wrappers with ordinary `nn.Linear` modules.
 
 ### Measurement (`measurement.py`)
 

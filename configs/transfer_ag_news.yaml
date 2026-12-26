@@ -14,3 +14,6 @@ learning_rate: 0.00003
 output_dir: "./output/transfer_ag_news"
 device: "cuda"
 strict_layer_freezing: true
+# To use LoRA instead, set freeze_bottom_n to 0 and configure both fields:
+# lora_rank: 8
+# lora_target_module: "classifier"
