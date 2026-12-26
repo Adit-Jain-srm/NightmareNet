@@ -78,12 +78,22 @@ reference below. For a local cluster, use that cluster's image-loading workflow.
 docker build -t nightmarenet/api:local -f docker/Dockerfile.api .
 ```
 
-Create the API key Secret using a private value; do not commit credentials to
-the repository:
+Create the API key Secret without placing the key in shell history. In Bash,
+read it without echoing, write it to a permission-restricted temporary file,
+and remove the file after Kubernetes has created the Secret:
 
 ```bash
+umask 077
+key_file="$(mktemp)"
+trap 'rm -f "$key_file"' EXIT
+read -r -s -p "NightmareNet API key: " api_key
+printf '\n'
+printf '%s' "$api_key" > "$key_file"
+unset api_key
 kubectl create secret generic nightmarenet-api \
-  --from-literal=NIGHTMARENET_API_KEY='replace-with-a-long-random-key'
+  --from-file=NIGHTMARENET_API_KEY="$key_file"
+rm -f "$key_file"
+trap - EXIT
 ```
 
 Save the following manifest as `nightmarenet-api.yaml`:
@@ -162,17 +172,24 @@ kubectl get service nightmarenet-api
 ```
 
 The Service is reachable by other Pods at
-`http://nightmarenet-api:8000`. To check it from your workstation, forward the
-Service port and request the public health route:
+`http://nightmarenet-api:8000`. To check it from your workstation, start the
+port-forward in one terminal and leave it running:
 
 ```bash
 kubectl port-forward service/nightmarenet-api 8000:8000
+```
+
+In a second terminal, request the public health route:
+
+```bash
 curl http://localhost:8000/api/v1/health
 ```
 
-The health route is `/api/v1/health` and does not require the API key. Other
-protected API routes require the `X-API-Key` header. This single-replica example
-does not configure persistent storage or horizontal scaling.
+The health route is `/api/v1/health` and does not require the API key. Every
+other API route requires the `X-API-Key` header when the Secret is configured;
+an allowed `Origin` or `Referer` does not authenticate a request. This
+single-replica example does not configure persistent storage or horizontal
+scaling.
 
 ---
 
