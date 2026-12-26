@@ -81,6 +81,19 @@ class PreparePhase(Phase):
                     context.eval_dataset = base_for_split.select(
                         list(range(n_train + n_probe, n_total))
                     )
+                    dream_base = (
+                        context.dream_base if context.dream_base is not None else context.dataset
+                    )
+                    nightmare_base = (
+                        context.nightmare_base
+                        if context.nightmare_base is not None
+                        else context.dataset
+                    )
+                    training_indices = list(range(n_train))
+                    if context.dream_base is None:
+                        dream_base = dream_base.select(training_indices)
+                    if context.nightmare_base is None:
+                        nightmare_base = nightmare_base.select(training_indices)
                     if n_probe:
                         logger.info(
                             "Train/probe/eval split: %d train, %d probe, %d eval "
@@ -107,14 +120,20 @@ class PreparePhase(Phase):
                     context.convergence_probe_dataset = None
                     context.distortion_fn = apply_text_distortions
 
-                dream_base = (
-                    context.dream_base if context.dream_base is not None else context.dataset
-                )
-                nightmare_base = (
-                    context.nightmare_base
-                    if context.nightmare_base is not None
-                    else context.dataset
-                )
+                if context.convergence_probe_dataset is None:
+                    dream_base = (
+                        context.dream_base if context.dream_base is not None else context.dataset
+                    )
+                    nightmare_base = (
+                        context.nightmare_base
+                        if context.nightmare_base is not None
+                        else context.dataset
+                    )
+                elif "dream_base" not in locals():
+                    dream_base = context.dream_base if context.dream_base is not None else wake_data
+                    nightmare_base = (
+                        context.nightmare_base if context.nightmare_base is not None else wake_data
+                    )
 
                 context.dream_generator = dream_gen
                 context.nightmare_generator = nightmare_gen

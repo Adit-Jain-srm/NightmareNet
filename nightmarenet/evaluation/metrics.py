@@ -230,7 +230,10 @@ def compute_perplexity(
         logger.warning("Error during perplexity computation: %s", e)
         return float("inf")
 
-    avg_loss = total_loss / max(total_tokens, 1)
+    if total_tokens == 0:
+        return float("inf")
+
+    avg_loss = total_loss / total_tokens
     perplexity = np.exp(min(avg_loss, 100))  # Cap to avoid overflow
     result = float(perplexity)
     if math.isnan(result) or math.isinf(result):

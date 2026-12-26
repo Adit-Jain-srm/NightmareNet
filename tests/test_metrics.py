@@ -51,7 +51,12 @@ class TinyDataset:
         return TinyDataset(mapped_rows)
 
     def set_format(self, _format):
-        return None
+        import torch
+
+        for row in self.rows:
+            for key, value in row.items():
+                if isinstance(value, list):
+                    row[key] = torch.tensor(value)
 
 
 def test_classifier_probe_keeps_labels_and_repeats_fixed_subset_and_distortions():

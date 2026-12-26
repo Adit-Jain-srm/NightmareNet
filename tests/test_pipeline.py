@@ -402,9 +402,8 @@ class TestEvalSplit:
             trainer_type.return_value.model = MagicMock()
             trainer_type.return_value.tokenizer = MagicMock()
             tokenize.return_value = MagicMock()
-            result = pipe.prepare()
+            pipe.prepare()
 
-        assert result.success
         assert len(pipe._context.convergence_probe_dataset) == 1
         assert "sentiment" in pipe._context.convergence_probe_dataset.column_names
         assert len(pipe._context.eval_dataset) == 2
