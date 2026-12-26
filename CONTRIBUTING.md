@@ -187,6 +187,10 @@ Any PR that changes the frontend must include:
 
 ## Local development setup
 
+For symptom-based help with Python versions, Docker, ports, `.env`, Make,
+dependency conflicts, and CUDA, see the [Setup and Environment Troubleshooting
+guide](docs/development/troubleshooting.md).
+
 ### Prerequisites
 
 - Python **3.12** is the recommended development version. The package supports 3.9-3.12; CUDA wheels are easiest on 3.12.
