@@ -45,6 +45,7 @@ try:
     from nightmarenet.api.auth import APIKeyMiddleware
     from nightmarenet.api.badge import router as badge_router
     from nightmarenet.api.constants import WEBHOOKS_FILE_PATH, limiter
+    from nightmarenet.api.pipeline_service import PipelineRunNotFoundError, PipelineService
     from nightmarenet.api.schemas import (
         CompareRequest,
         CompareResponse,
@@ -137,6 +138,8 @@ app = FastAPI(
     redoc_url="/redoc",
     on_startup=[_load_persisted_runs],
 )
+
+_pipeline_service = PipelineService()
 
 
 @app.on_event("startup")
@@ -955,10 +958,6 @@ async def create_pipeline(
 ):
     """Create a new pipeline, ingest data, and start training."""
     from nightmarenet.pipeline import Pipeline
-    from nightmarenet.pipeline_runner import (
-        PipelineRunner,
-        register_runner,
-    )
 
     # Build config from request
     config: dict[str, Any] = {
@@ -1020,18 +1019,8 @@ async def create_pipeline(
 
     with tracer.start_as_current_span("pipeline.create"):
         pipeline = Pipeline(config=config)
-        runner = PipelineRunner(pipeline)
-
         span = tracer.get_current_span()
-
         span.set_attribute("pipeline.source_type", body.source_type)
-        try:
-            register_runner(runner)
-        except RuntimeError as e:
-            raise HTTPException(
-                status_code=503,
-                detail=str(e) or "Pipeline runner registry is at capacity",
-            ) from e
 
     # Build ingest kwargs
     ingest_kwargs: dict[str, Any] = {}
@@ -1054,9 +1043,15 @@ async def create_pipeline(
     tracer = get_tracer()
 
     with tracer.start_as_current_span("pipeline.run"):
-        runner.start(**ingest_kwargs)
+        try:
+            status = _pipeline_service.start(pipeline, ingest_kwargs)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=503,
+                detail=str(e) or "Pipeline runner registry is at capacity",
+            ) from e
 
-    return PipelineStatusResponse(**runner.status())
+    return PipelineStatusResponse(**status)
 
 
 @app.get(
@@ -1072,12 +1067,11 @@ async def create_pipeline(
 )
 async def get_pipeline_status(run_id: str):
     """Poll the current status and metrics of a pipeline run."""
-    from nightmarenet.pipeline_runner import get_runner
-
-    runner = get_runner(run_id)
-    if runner is None:
-        raise HTTPException(404, f"Pipeline run '{run_id}' not found")
-    return PipelineStatusResponse(**runner.status())
+    try:
+        status = _pipeline_service.status(run_id)
+    except PipelineRunNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return PipelineStatusResponse(**status)
 
 
 @app.post(
@@ -1093,13 +1087,11 @@ async def get_pipeline_status(run_id: str):
 )
 async def cancel_pipeline(run_id: str):
     """Cancel a running pipeline, saving current checkpoint."""
-    from nightmarenet.pipeline_runner import get_runner
-
-    runner = get_runner(run_id)
-    if runner is None:
-        raise HTTPException(404, f"Pipeline run '{run_id}' not found")
-    runner.cancel()
-    return PipelineStatusResponse(**runner.status())
+    try:
+        status = _pipeline_service.cancel(run_id)
+    except PipelineRunNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return PipelineStatusResponse(**status)
 
 
 @app.get(
@@ -1116,11 +1108,10 @@ async def cancel_pipeline(run_id: str):
 )
 async def get_pipeline_report(run_id: str):
     """Retrieve the evaluation report for a completed pipeline."""
-    from nightmarenet.pipeline_runner import get_runner
-
-    runner = get_runner(run_id)
-    if runner is None:
-        raise HTTPException(404, f"Pipeline run '{run_id}' not found")
+    try:
+        runner = _pipeline_service.get_runner(run_id)
+    except PipelineRunNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
     metrics = runner.pipeline.metrics
     if metrics.report_md is None:
@@ -1185,12 +1176,11 @@ async def websocket_pipeline_progress(websocket: WebSocket, run_id: str):
     """Stream live pipeline progress events over WebSocket."""
     import asyncio
 
-    from nightmarenet.pipeline_runner import get_runner
-
     await websocket.accept()
 
-    runner = get_runner(run_id)
-    if runner is None:
+    try:
+        runner = _pipeline_service.get_runner(run_id)
+    except PipelineRunNotFoundError:
         await websocket.send_json({"error": f"Run '{run_id}' not found"})
         await websocket.close(code=4004)
         return
