@@ -17,15 +17,21 @@ fixture and compares its JSON representation with this file.
 | `phase_loss` | Latest training `avg_loss` scalar; loss has no physical unit. For Wake, Dream, and Nightmare, each phase's `avg_loss` is the arithmetic mean of its per-epoch average batch losses. It is not a sum across batches or epochs and is not rounded by `to_dict()`. It starts at `0.0`; after training, it is taken from the final history item, defaulting to `0.0` if that item (currently `compress`) has no `avg_loss`. |
 | `progress_pct` | Pipeline progress in percent, rounded to two decimal places. It starts at `0.0`; training progress is mapped into the 15–85% range and evaluation sets it to 88%. The current successful `run()` path does not update it to 100%. |
 | `eta_seconds` | Estimated time remaining in seconds, rounded to one decimal place. It starts at `0.0` and the current pipeline does not calculate a live estimate. |
-| `history` | Training phase result dictionaries, in execution order (cycle order, then Wake → Dream → Nightmare → Compress). Each record includes `cycle` and `phase`, plus fields returned by that phase such as `avg_loss` or compression statistics. Failed phases do not add a synthetic history record; already completed records remain. |
+| `history` | Training phase result dictionaries, in execution order (cycle order, then Wake → Dream → Nightmare → Compress). Each record includes `cycle` and `phase`, plus fields returned by that phase such as `avg_loss` or compression statistics. Failures handled by the phase runner do not add a synthetic history record; already completed records remain. |
 | `per_cycle_metrics` | Evaluation metric dictionaries appended when a cycle-end evaluation is available. Each entry is the evaluation output for that cycle; entries are kept in cycle order and are not averaged together by the serializer. Accuracy/robustness scores are fractions in the 0–1 range; nested robustness values are keyed by distortion strength. It remains `[]` when no cycle metrics were produced. |
-| `error` | `null` when no pipeline error has been recorded; otherwise the failure message string. A failed phase sets `status` to `failed`, stores the error, and raises the corresponding exception to the caller. |
+| `error` | `null` when no handled pipeline error has been recorded; otherwise the failure message string. |
 | `has_report` | Boolean indicating whether `report_md` exists. The report body is not included in this snapshot. |
 
 The zero and empty defaults are literal serialized values, not missing keys or
 `null` placeholders. Other `PipelineMetrics` attributes such as
 `baseline_results`, `trained_results`, `comparison`, `report_md`,
 `adaption_quality`, and `quality_feedback` are not included by `to_dict()`.
+
+Failures routed through `Pipeline._fail()` set `status` to `failed` and store
+the error message before the corresponding phase exception is raised. An
+unexpected exception that bypasses `_fail()` can leave `status`, `error`, and
+other serialized metrics at their previous values (for example,
+`status="training"` and `error=null`).
 
 ## Established status keys and wrappers
 

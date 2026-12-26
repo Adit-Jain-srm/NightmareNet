@@ -176,10 +176,7 @@ class TestPipelineMetrics:
             ],
         )
         artifact_path = (
-            Path(__file__).parent.parent
-            / "docs"
-            / "development"
-            / "pipeline-metrics-example.json"
+            Path(__file__).parent.parent / "docs" / "development" / "pipeline-metrics-example.json"
         )
 
         actual = json.loads(json.dumps(metrics.to_dict()))
