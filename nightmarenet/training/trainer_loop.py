@@ -20,13 +20,14 @@ from transformers import get_cosine_schedule_with_warmup
 from nightmarenet.distributed.strategies import apply_phase_strategy
 from nightmarenet.training.callbacks import EventType, TrainingEvent
 from nightmarenet.training.phases import CompressionPhase, DreamPhase, NightmarePhase, WakePhase
+from nightmarenet.training.trainer_state import TrainerState
 from nightmarenet.training.trainer_utils import _set_reproducibility, _tokenize_dataset
 from nightmarenet.utils.webhooks import check_vram_pressure, trigger_webhook
 
 logger = logging.getLogger("nightmarenet.training.trainer")
 
 
-class TrainerOperations:
+class TrainerOperations(TrainerState):
     def _create_reference_model(self) -> None:
         """Create a frozen copy of the current model for KL regularization."""
         self.reference_model = copy.deepcopy(self.model)
@@ -35,7 +36,7 @@ class TrainerOperations:
             param.requires_grad = False
         logger.info("Created reference model for KL regularization.")
 
-    def _handle_interrupt(self, signum, frame) -> None:
+    def _handle_interrupt(self, signum: int, frame: Any) -> None:
         """Handle SIGINT by flagging for a graceful checkpoint save."""
         logger.warning("Received interrupt signal, will save checkpoint and stop.")
         self._interrupted = True
@@ -45,11 +46,11 @@ class TrainerOperations:
         logger.info("External stop requested.")
         self._stop_requested = True
 
-    def _save_checkpoint(self, cycle: int, phase: str):
+    def _save_checkpoint(self, cycle: int, phase: str) -> None:
         """Save a model checkpoint after a phase."""
         self.checkpoint_manager.save_phase(self, cycle, phase)
 
-    def _save_history(self):
+    def _save_history(self) -> None:
         """Save training history to a JSON file."""
         path = os.path.join(self.log_dir, "training_history.json")
         with open(path, "w") as f:
@@ -105,7 +106,7 @@ class TrainerOperations:
         warmup_steps = self.training_config.get("warmup_steps", 0)
         lr_schedule = self.training_config.get("lr_schedule", "none")
 
-        def get_dataloader_steps(dataloader, default_steps=1000):
+        def get_dataloader_steps(dataloader: DataLoader, default_steps: int = 1000) -> int:
             try:
                 return len(dataloader)
             except (TypeError, AttributeError):
@@ -129,7 +130,7 @@ class TrainerOperations:
                 self.compression_config.get("finetune_epochs", 1) if finetune_after_prune else 0
             )
 
-            def get_opt_steps(steps, accum):
+            def get_opt_steps(steps: int, accum: int) -> int:
                 return max(1, steps // accum)
 
             wake_steps = get_opt_steps(steps_per_epoch_train, grad_accum) * wake_epochs
@@ -148,7 +149,7 @@ class TrainerOperations:
             )
         elif lr_schedule != "none" and warmup_steps > 0:
 
-            def warmup_lambda(current_step):
+            def warmup_lambda(current_step: int) -> float:
                 return min(1.0, current_step / warmup_steps)
 
             self.lr_scheduler = LambdaLR(

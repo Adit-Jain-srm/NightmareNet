@@ -14,6 +14,7 @@ import torch
 import torch.distributed as dist
 
 from nightmarenet.distributed.checkpoint import AtomicCheckpointer
+from nightmarenet.training.trainer_state import TrainerState
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ class TrainingCheckpointManager:
     def __init__(self, checkpointer: AtomicCheckpointer) -> None:
         self.checkpointer = checkpointer
 
-    def save_phase(self, trainer: Any, cycle: int, phase: str) -> None:
+    def save_phase(self, trainer: TrainerState, cycle: int, phase: str) -> None:
         """Save a model, tokenizer, and resumable training state after a phase."""
         if not trainer.training_config.get("save_every_phase", True):
             return
@@ -78,7 +79,7 @@ class TrainingCheckpointManager:
         self._update_and_validate_metadata(path, trainer.config)
         self._register_checkpoint_artifact(path, run_id, trainer.config)
 
-    def restore_training_state(self, trainer: Any, resume_from: str) -> int:
+    def restore_training_state(self, trainer: TrainerState, resume_from: str) -> int:
         """Restore optimizer, scheduler, scaler, history, and scheduler offset.
 
         Returns the number of completed history phases, or zero when the
@@ -140,7 +141,7 @@ class TrainingCheckpointManager:
         return len(trainer.history)
 
     @staticmethod
-    def _restore_optimizer(trainer: Any, state: dict[str, Any]) -> None:
+    def _restore_optimizer(trainer: TrainerState, state: dict[str, Any]) -> None:
         saved_opt = state.get("optimizer_state_dict")
         if not saved_opt or "param_groups" not in saved_opt:
             return
@@ -160,7 +161,7 @@ class TrainingCheckpointManager:
             logger.warning("Failed to load optimizer state dict: %s", opt_err)
 
     @staticmethod
-    def _restore_lr_scheduler(trainer: Any, state: dict[str, Any]) -> None:
+    def _restore_lr_scheduler(trainer: TrainerState, state: dict[str, Any]) -> None:
         scheduler_state = state.get("lr_scheduler_state_dict")
         if trainer.lr_scheduler is None or scheduler_state is None:
             return
@@ -171,7 +172,7 @@ class TrainingCheckpointManager:
             logger.warning("Failed to load learning rate scheduler state dict: %s", lr_err)
 
     @staticmethod
-    def _restore_scaler(trainer: Any, state: dict[str, Any]) -> None:
+    def _restore_scaler(trainer: TrainerState, state: dict[str, Any]) -> None:
         scaler_state = state.get("scaler_state_dict")
         if trainer.scaler is None or scaler_state is None:
             return

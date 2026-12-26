@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import torch
 import torch.distributed as dist
@@ -17,6 +17,7 @@ from nightmarenet.distributed.resume import ResumeManager
 from nightmarenet.training.callbacks import CallbackManager
 from nightmarenet.training.checkpointing import TrainingCheckpointManager
 from nightmarenet.training.scheduler import create_scheduler_from_config
+from nightmarenet.training.trainer_state import TrainerState
 from nightmarenet.training.trainer_utils import (
     _MODEL_TYPE_MAP,
     VisionModelWrapper,
@@ -29,14 +30,14 @@ logger = logging.getLogger("nightmarenet.training.trainer")
 
 
 def initialize_trainer(
-    trainer,
-    config: dict,
-    model=None,
-    tokenizer=None,
+    trainer: TrainerState,
+    config: dict[str, Any],
+    model: Any = None,
+    tokenizer: Any = None,
     distributed: Optional[str] = None,
     resume_dir: Optional[str] = None,
     callback_manager: Optional[CallbackManager] = None,
-    resume_manager_factory: Any = ResumeManager,
+    resume_manager_factory: Callable[[str], Any] = ResumeManager,
 ) -> None:
     trainer.config = config
     trainer.device = _get_device(config)
