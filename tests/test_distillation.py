@@ -243,3 +243,64 @@ def test_reduced_student_rejects_unsupported_backbone(tiny_model):
 
     with pytest.raises(ValueError, match="DistilBERT only"):
         create_reduced_distilbert_student(tiny_model)
+
+
+def test_three_compression_cycles_keep_optimizer_bound_to_live_student():
+    """Repeated reduction is guarded before a one-layer student can be reduced again."""
+    from nightmarenet.compression.pruning import count_dense_parameters
+    from nightmarenet.training.phases import CompressionPhase
+
+    torch.manual_seed(27)
+    model = DistilBertForSequenceClassification(
+        DistilBertConfig(
+            vocab_size=48,
+            max_position_embeddings=8,
+            n_layers=6,
+            n_heads=2,
+            dim=16,
+            hidden_dim=32,
+            num_labels=2,
+            dropout=0.0,
+            attention_dropout=0.0,
+        )
+    )
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.01)
+    batch = {
+        "input_ids": torch.randint(0, 48, (2, 6)),
+        "attention_mask": torch.ones((2, 6), dtype=torch.long),
+        "labels": torch.tensor([0, 1]),
+    }
+    phase = CompressionPhase(
+        model,
+        {
+            "pruning_method": "magnitude",
+            "pruning_ratio": 0.0,
+            "distillation": True,
+            "smaller_student": True,
+            "distillation_epochs": 1,
+            "finetune_after_prune": False,
+        },
+        model_type="seq_classification",
+    )
+
+    layer_counts = []
+    parameter_counts = []
+    for _ in range(2):
+        stats = phase.run(dataloader=[batch], optimizer=optimizer)
+        layer_counts.append(len(phase.model.distilbert.transformer.layer))
+        parameter_counts.append(count_dense_parameters(phase.model))
+        optimized_ids = {
+            id(parameter) for group in optimizer.param_groups for parameter in group["params"]
+        }
+        assert optimized_ids == {id(parameter) for parameter in phase.model.parameters()}
+        assert stats["student_dense_parameters_after_distillation"] == parameter_counts[-1]
+
+    assert layer_counts == [3, 1]
+    with pytest.raises(ValueError, match="must retain fewer layers"):
+        phase.run(dataloader=[batch], optimizer=optimizer)
+    assert len(phase.model.distilbert.transformer.layer) == 1
+    assert count_dense_parameters(phase.model) == parameter_counts[-1]
+    optimized_ids = {
+        id(parameter) for group in optimizer.param_groups for parameter in group["params"]
+    }
+    assert optimized_ids == {id(parameter) for parameter in phase.model.parameters()}

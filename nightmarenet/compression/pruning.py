@@ -41,6 +41,12 @@ def create_reduced_distilbert_student(teacher: nn.Module, layer_ratio: float = 0
     for parameter in student.parameters():
         parameter.requires_grad_(True)
     student_layer_count = max(1, int(len(teacher_layers) * layer_ratio))
+    if student_layer_count >= len(teacher_layers):
+        raise ValueError(
+            "Reduced DistilBERT student must retain fewer layers than its teacher; "
+            f"teacher has {len(teacher_layers)} layers and ratio {layer_ratio} retains "
+            f"{student_layer_count}."
+        )
     student_base = getattr(student, "distilbert", None)
     student_transformer = getattr(student_base, "transformer", None)
     if student_transformer is None:
