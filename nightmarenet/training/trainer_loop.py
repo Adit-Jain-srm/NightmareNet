@@ -170,6 +170,13 @@ class TrainerOperations(TrainerState):
         resume_from = self.training_config.get("resume_from")
         if resume_from:
             completed_phases = self.checkpoint_manager.restore_training_state(self, resume_from)
+            scheduler = getattr(self.scheduler, "base_scheduler", self.scheduler)
+            if getattr(scheduler, "start_phase", None) is not None:
+                # The scheduler already removed the completed phase prefix. The
+                # Trainer-level resume filter is only needed for resume_dir-only
+                # resumes, where the scheduler itself has no phase offset.
+                self._start_cycle = 0
+                self._start_phase = None
 
         last_cycle_for_strength = -1
         try:

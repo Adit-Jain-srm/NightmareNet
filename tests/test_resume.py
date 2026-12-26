@@ -404,6 +404,52 @@ def test_chained_resume_execution(minimal_config, shared_model_and_tokenizer):
     assert history3[-1]["phase"] == "compress"
 
 
+@pytest.mark.parametrize("resume_training_state", [False, True])
+def test_mid_cycle_resume_runs_remaining_phases_once(
+    minimal_config, shared_model_and_tokenizer, resume_training_state
+):
+    """Resume after dream without skipping the remaining phases of the cycle."""
+    model, tokenizer = shared_model_and_tokenizer
+    loader = DataLoader(_tokenize_dataset(_make_tiny_dataset(4), tokenizer), batch_size=2)
+
+    original = Trainer(config=minimal_config, model=model, tokenizer=tokenizer)
+    original.history = [
+        {"phase": "wake", "avg_loss": 2.0, "cycle": 0},
+        {"phase": "dream", "avg_loss": 1.8, "cycle": 0},
+    ]
+    original._save_checkpoint(cycle=0, phase="dream")
+    checkpoint_path = os.path.join(original.checkpoint_dir, "default_run", "cycle-0-dream")
+
+    resume_config = minimal_config.copy()
+    resume_config["training"] = minimal_config["training"].copy()
+    if resume_training_state:
+        resume_config["training"]["resume_from"] = checkpoint_path
+    resumed = Trainer(
+        config=resume_config,
+        model=model,
+        tokenizer=tokenizer,
+        resume_dir=checkpoint_path,
+    )
+
+    completed_phases = []
+
+    def stop_after_cycle_zero_compress(event):
+        if event["status"] == "phase_end" and event["cycle"] == 0:
+            completed_phases.append(event["phase"])
+            if event["phase"] == "compress":
+                resumed._interrupted = True
+
+    resumed.train(
+        train_dataloader=loader,
+        dream_dataloader=loader,
+        nightmare_dataloader=loader,
+        val_dataloader=loader,
+        on_progress=stop_after_cycle_zero_compress,
+    )
+
+    assert completed_phases == ["nightmare", "compress"]
+
+
 def test_adaptive_scheduler_resume(minimal_config, shared_model_and_tokenizer):
     """Test that AdaptiveScheduler is correctly offset during resume."""
     model, tokenizer = shared_model_and_tokenizer

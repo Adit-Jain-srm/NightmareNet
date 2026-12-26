@@ -1,6 +1,6 @@
 """Shared typing contract for Trainer setup, orchestration, and recovery."""
 
-from typing import Any, Protocol
+from typing import Any, Optional, Protocol
 
 
 class TrainerState(Protocol):
@@ -36,11 +36,11 @@ class TrainerState(Protocol):
     tracker: Any
     callback_manager: Any
     model_type: str
-    run_id: str | None
+    run_id: Optional[str]
     _interrupted: bool
     _stop_requested: bool
     _start_cycle: int
-    _start_phase: str | None
+    _start_phase: Optional[str]
     _resume_caught_up: bool
     _vram_alert_sent: bool
     _phase_classes: Any
