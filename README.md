@@ -305,7 +305,11 @@ NightmareNet includes several configuration files that help manage the developme
 
 ## Troubleshooting
 
-For setup problems involving Python versions, Docker startup, ports, `.env`, Make, pip dependencies, or CUDA, see the [Setup and Environment Troubleshooting guide](docs/development/troubleshooting.md). It contains representative errors, fixes, and prevention steps checked against the project configuration.
+For setup problems involving Python versions, Docker startup, ports, `.env`,
+Make, pip dependencies, or CUDA, see the
+[Setup and Environment Troubleshooting guide](docs/development/troubleshooting.md).
+It contains representative errors, fixes, and prevention steps checked against
+the project configuration.
 
 ---
 
