@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from nightmarenet.pipeline import Pipeline, PipelineStatus
+from nightmarenet.pipeline import Pipeline, PipelineMetrics, PipelineStatus
 
 
 @pytest.fixture
@@ -149,6 +151,38 @@ class TestPipelineMetrics:
         assert d["current_cycle"] == 0
         assert d["has_report"] is False
         assert isinstance(d["history"], list)
+
+    def test_to_dict_matches_documented_json_artifact(self):
+        metrics = PipelineMetrics(
+            status=PipelineStatus.TRAINING,
+            current_cycle=1,
+            total_cycles=3,
+            current_phase="nightmare",
+            phase_loss=0.456789,
+            progress_pct=52.345,
+            eta_seconds=42.26,
+            history=[
+                {"cycle": 0, "phase": "wake", "avg_loss": 0.81, "total_steps": 24},
+                {"cycle": 0, "phase": "dream", "avg_loss": 0.62, "total_steps": 16},
+                {"cycle": 0, "phase": "nightmare", "avg_loss": 0.53, "total_steps": 8},
+                {"cycle": 0, "phase": "compress", "method": "magnitude", "pruning_ratio": 0.2},
+            ],
+            per_cycle_metrics=[
+                {
+                    "cycle": 0,
+                    "accuracy": 0.91,
+                    "robustness": {0.3: 0.84, 0.5: 0.78},
+                }
+            ],
+        )
+        artifact_path = (
+            Path(__file__).parent.parent / "docs" / "development" / "pipeline-metrics-example.json"
+        )
+
+        actual = json.loads(json.dumps(metrics.to_dict()))
+        expected = json.loads(artifact_path.read_text(encoding="utf-8"))
+
+        assert actual == expected
 
     def test_ingest_failure_raises_pipeline_phase_error(self, minimal_config, monkeypatch):
         """Unexpected (non-ValueError) ingestion errors should surface as PipelinePhaseError."""
