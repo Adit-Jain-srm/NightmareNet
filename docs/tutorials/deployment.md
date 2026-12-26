@@ -158,3 +158,5 @@ curl -X POST "http://localhost:8000/api/v1/notifications/test-webhook" \
     ```bash
     gunicorn nightmarenet.api.app:app -w 4 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000
     ```
+
+For an optional, reproducible SST-2 Kubernetes GPU Job, see the [Kubernetes GPU Job guide](kubernetes-gpu-job.md). It covers Hub revision pins, NVIDIA device-plugin and node-selection requirements, persisted results, local manifest validation, and CPU fallback.

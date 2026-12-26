@@ -1,0 +1,14 @@
+# Build this image on the same source commit used for the Kubernetes run.
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+WORKDIR /opt/nightmarenet
+
+COPY pyproject.toml README.md ./
+COPY nightmarenet ./nightmarenet
+
+RUN pip install --no-cache-dir .
+
+ENV PYTHONUNBUFFERED=1
+ENV HF_HOME=/cache/huggingface
+
+ENTRYPOINT ["nightmarenet"]
