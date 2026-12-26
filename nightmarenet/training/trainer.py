@@ -750,6 +750,11 @@ class Trainer:
                             128,
                         )
                         batch_size = self.training_config.get("batch_size", 8)
+                        model_type = self.config.get("model", {}).get("type", "")
+                        label_column = self.config.get("dataset", {}).get("label_column", "label")
+                        tokenizer_label_column = (
+                            label_column if model_type == "seq_classification" else None
+                        )
 
                         if (
                             regenerate_dream
@@ -772,6 +777,7 @@ class Trainer:
                                 text_column,
                                 max_length,
                                 batch_size,
+                                label_column=tokenizer_label_column,
                             )
 
                         if (
@@ -795,6 +801,7 @@ class Trainer:
                                 text_column,
                                 max_length,
                                 batch_size,
+                                label_column=tokenizer_label_column,
                             )
 
                 if cycle == getattr(self, "_start_cycle", 0):

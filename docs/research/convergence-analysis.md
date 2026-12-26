@@ -23,6 +23,18 @@ Across two model scales on SST-2, **95% of the peak robustness gain arrives by c
 
 With `auto_terminate: true`, keep `num_cycles` as a **ceiling** (8–12), not a mandate to always burn that many cycles.
 
+For sequence-classification pipelines, the production convergence probe now
+uses accuracy (a fraction in `[0, 1]`) on a deterministic distorted subset of
+a dedicated held-out validation split, separate from the final evaluation/test
+split. `training.convergence_probe_ratio` reserves 10% of the input dataset for
+stopping decisions by default; setting it to zero disables the probe.
+`training.convergence_probe_seed` fixes both
+subset selection and per-example distortion randomness across cycles. Missing
+or invalid probe measurements are recorded as null and do not update the
+flatness counter. The final test split is not used for stopping decisions.
+Direct `Trainer.train()` and its CLI path do not enable this pipeline-level
+cycle termination; they remain an opt-out.
+
 ---
 
 ## Problem

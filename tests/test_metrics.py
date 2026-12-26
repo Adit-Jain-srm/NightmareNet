@@ -1,11 +1,135 @@
 """Tests for evaluation metrics."""
 
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 import torch
 import torch.nn as nn
 
 from nightmarenet.compression.pruning import BottleneckWrapper, MagnitudePruner
+from nightmarenet.evaluation.metrics import quick_robustness_score
+
+
+class TinyDataset:
+    """Small HuggingFace Dataset stand-in for deterministic probe tests."""
+
+    def __init__(self, rows):
+        self.rows = list(rows)
+        self.column_names = list(self.rows[0]) if self.rows else []
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, index):
+        return self.rows[index]
+
+    def shuffle(self, seed):
+        import random
+
+        rows = list(self.rows)
+        random.Random(seed).shuffle(rows)
+        return TinyDataset(rows)
+
+    def select(self, indices):
+        return TinyDataset([self.rows[index] for index in indices])
+
+    def map(self, function, *, with_indices=False, batched=False, remove_columns=None, **kwargs):
+        if batched:
+            examples = {name: [row[name] for row in self.rows] for name in self.column_names}
+            mapped = function(examples)
+            return TinyDataset(
+                [
+                    {name: values[index] for name, values in mapped.items()}
+                    for index in range(len(self.rows))
+                ]
+            )
+        mapped_rows = []
+        for index, row in enumerate(self.rows):
+            update = function(row, index) if with_indices else function(row)
+            mapped_rows.append({**row, **update})
+        return TinyDataset(mapped_rows)
+
+    def set_format(self, _format):
+        import torch
+
+        for row in self.rows:
+            for key, value in row.items():
+                if isinstance(value, list):
+                    row[key] = torch.tensor(value)
+
+
+def test_classifier_probe_keeps_labels_and_repeats_fixed_subset_and_distortions():
+    import random
+
+    dataset = TinyDataset(
+        [{"text": f"review {index}", "sentiment": index % 2} for index in range(8)]
+    )
+    distorted_texts = []
+    observed_batches = []
+
+    def distort(text, strength):
+        value = f"{text}:{strength}:{random.random():.8f}"
+        distorted_texts.append(value)
+        return value
+
+    class Tokenizer:
+        def __call__(self, texts, **kwargs):
+            return {
+                "input_ids": [[len(text)] for text in texts],
+                "attention_mask": [[1] for _ in texts],
+            }
+
+    def score(_model, dataloader, _device):
+        observed_batches.append(
+            [
+                (int(label), int(input_id))
+                for batch in dataloader
+                for label, input_id in zip(batch["labels"], batch["input_ids"][:, 0])
+            ]
+        )
+        return {"accuracy": 0.75}
+
+    args = {
+        "model": object(),
+        "base_dataset": dataset,
+        "tokenizer": Tokenizer(),
+        "distortion_fn": distort,
+        "task_type": "seq_classification",
+        "label_column": "sentiment",
+        "subset_size": 4,
+        "batch_size": 2,
+        "seed": 17,
+    }
+    with patch("nightmarenet.evaluation.metrics.classification_metrics", side_effect=score):
+        first = quick_robustness_score(**args)
+        first_texts = list(distorted_texts)
+        second = quick_robustness_score(**args)
+
+    assert first == second == 0.75
+    assert first_texts == distorted_texts[4:]
+    assert observed_batches[0] == observed_batches[1]
+    assert len(observed_batches[0]) == 4
+    assert all(label in (0, 1) for label, _ in observed_batches[0])
+
+
+def test_invalid_classifier_probe_returns_none_instead_of_zero():
+    dataset = TinyDataset([{"text": "one", "sentiment": 1}])
+
+    with patch(
+        "nightmarenet.evaluation.metrics.classification_metrics",
+        return_value={"metric": "classification", "accuracy": 0.0, "error": "failed"},
+    ):
+        score = quick_robustness_score(
+            model=object(),
+            base_dataset=dataset,
+            tokenizer=lambda texts, **kwargs: {"input_ids": [[1] for _ in texts]},
+            distortion_fn=lambda text, strength: text,
+            task_type="seq_classification",
+            label_column="sentiment",
+        )
+
+    assert score is None
 
 
 class SimpleModel(nn.Module):

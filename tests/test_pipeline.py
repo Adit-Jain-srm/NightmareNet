@@ -265,18 +265,24 @@ class TestAdaptiveTermination:
         minimal_config["training"]["auto_terminate"] = True
         minimal_config["training"]["convergence_threshold"] = 0.01
         minimal_config["training"]["convergence_patience"] = 2
+        minimal_config["model"]["type"] = "seq_classification"
+        minimal_config["dataset"]["label_column"] = "sentiment"
 
         pipe = Pipeline(minimal_config)
         pipe._context.trainer = MagicMock()
         pipe._context.trainer.model = MagicMock()
         pipe._context.trainer.tokenizer = MagicMock()
         pipe._context.trainer.device = "cpu"
-        pipe._context.dataset = MagicMock()
+        pipe._context.eval_dataset = MagicMock(name="final_evaluation_split")
+        pipe._context.convergence_probe_dataset = MagicMock(name="held_out_validation_probe")
+        pipe._context.distortion_fn = MagicMock()
 
         with patch("nightmarenet.phases.train.quick_robustness_score") as mock_score:
             mock_score.side_effect = [
                 0.80,
                 0.805,
+                None,
+                None,
                 0.809,
             ]
 
@@ -288,9 +294,35 @@ class TestAdaptiveTermination:
 
             phase._handle_cycle_end(pipe._context, {"cycle": 1})
             pipe._context.trainer.request_stop.assert_not_called()
+            assert pipe._context.convergence_count == 1
 
-            phase._handle_cycle_end(pipe._context, {"cycle": 2})
+            invalid_event = {"cycle": 2}
+            phase._handle_cycle_end(pipe._context, invalid_event)
+            assert pipe._context.convergence_count == 1
+            assert pipe._context.last_robustness_score == 0.805
+            assert pipe._context.final_convergence_delta == pytest.approx(0.005)
+            assert invalid_event["convergence_probe"] == {
+                "metric": "accuracy",
+                "unit": "fraction",
+                "score": None,
+                "valid": False,
+            }
+            pipe._context.trainer.request_stop.assert_not_called()
+
+            phase._handle_cycle_end(pipe._context, {"cycle": 3})
+            pipe._context.trainer.request_stop.assert_not_called()
+            assert pipe._context.convergence_count == 1
+
+            phase._handle_cycle_end(pipe._context, {"cycle": 4})
             pipe._context.trainer.request_stop.assert_called_once()
+
+            assert (
+                mock_score.call_args_list[0].kwargs["base_dataset"]
+                is pipe._context.convergence_probe_dataset
+            )
+            assert pipe._context.convergence_probe_dataset is not pipe._context.eval_dataset
+            assert mock_score.call_args_list[0].kwargs["task_type"] == "seq_classification"
+            assert mock_score.call_args_list[0].kwargs["label_column"] == "sentiment"
 
     def test_hard_cap_configuration_preserved(self, minimal_config):
         """num_cycles remains configured when adaptive termination is disabled."""
@@ -346,6 +378,39 @@ class TestEvalSplit:
         assert pipe._context.eval_dataset is not None
         assert len(pipe._context.eval_dataset) == 10
         assert len(pipe._context.dataset) - len(pipe._context.eval_dataset) == 40
+
+    def test_tiny_classifier_split_retains_labels_for_held_out_probe(self, minimal_config):
+        from datasets import Dataset
+
+        minimal_config["model"]["type"] = "seq_classification"
+        minimal_config["dataset"]["label_column"] = "sentiment"
+        minimal_config["evaluation"] = {"eval_split_ratio": 0.25, "metrics": ["recall"]}
+        pipe = Pipeline(minimal_config)
+        pipe._context.dataset = Dataset.from_dict(
+            {"text": [f"review {i}" for i in range(8)], "sentiment": [i % 2 for i in range(8)]}
+        )
+
+        with (
+            patch("nightmarenet.phases.prepare.create_generators_from_config") as make_generators,
+            patch("nightmarenet.phases.prepare.Trainer") as trainer_type,
+            patch("nightmarenet.phases.prepare._tokenize_dataset") as tokenize,
+        ):
+            dream, nightmare = MagicMock(), MagicMock()
+            dream.generate.return_value = pipe._context.dataset
+            nightmare.generate.return_value = pipe._context.dataset
+            make_generators.return_value = (dream, nightmare)
+            trainer_type.return_value.model = MagicMock()
+            trainer_type.return_value.tokenizer = MagicMock()
+            tokenize.return_value = MagicMock()
+            pipe.prepare()
+
+        assert len(pipe._context.convergence_probe_dataset) == 1
+        assert "sentiment" in pipe._context.convergence_probe_dataset.column_names
+        assert len(pipe._context.eval_dataset) == 2
+        assert set(pipe._context.convergence_probe_dataset["text"]).isdisjoint(
+            pipe._context.eval_dataset["text"]
+        )
+        assert all(call.kwargs["label_column"] == "sentiment" for call in tokenize.call_args_list)
 
     def test_eval_split_small_dataset_fallback(self, minimal_config, caplog):
         """When dataset is too small, prepare() warns and uses full dataset for eval."""

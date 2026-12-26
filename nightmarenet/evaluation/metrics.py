@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import math
+import random
 from typing import Any, Optional
 
 import numpy as np
@@ -229,7 +230,10 @@ def compute_perplexity(
         logger.warning("Error during perplexity computation: %s", e)
         return float("inf")
 
-    avg_loss = total_loss / max(total_tokens, 1)
+    if total_tokens == 0:
+        return float("inf")
+
+    avg_loss = total_loss / total_tokens
     perplexity = np.exp(min(avg_loss, 100))  # Cap to avoid overflow
     result = float(perplexity)
     if math.isnan(result) or math.isinf(result):
@@ -253,17 +257,23 @@ def quick_robustness_score(
     max_length: int = 128,
     batch_size: int = 8,
     device="cpu",
-) -> float:
+    task_type: Optional[str] = None,
+    label_column: str = "label",
+    seed: int = 42,
+) -> Optional[float]:
     """Compute a lightweight robustness score on a fixed dataset subset.
 
-    Intended for inexpensive per-cycle convergence checks. Evaluates a
-    single distortion strength on a deterministic subset and returns a
-    scalar robustness score (higher is better).
+    Classifiers use accuracy as a fraction on a fixed labeled validation
+    subset. Language models use reciprocal perplexity. Invalid probes return
+    ``None`` so missing measurements cannot be interpreted as zero.
     """
-    if len(base_dataset) == 0:
-        return 0.0
+    if base_dataset is None or len(base_dataset) == 0:
+        return None
 
-    is_vision = tokenizer is None or not hasattr(base_dataset, "map")
+    is_classifier = task_type == "seq_classification"
+    is_vision = task_type == "image_classification" or (
+        task_type is None and (tokenizer is None or not hasattr(base_dataset, "map"))
+    )
     if is_vision:
         try:
             indices = list(range(min(subset_size, len(base_dataset))))
@@ -278,37 +288,60 @@ def quick_robustness_score(
 
             from nightmarenet.data.generator import DistortedVisionDataset
 
-            dummy_gen = DummyGenerator(strength, seed=42, config={})
+            dummy_gen = DummyGenerator(strength, seed=seed, config={})
             distorted_ds = DistortedVisionDataset(subset, dummy_gen, phase="dream")
             dataloader = DataLoader(distorted_ds, batch_size=batch_size, shuffle=False)
 
             metrics = classification_metrics(model, dataloader, device)
-            return metrics.get("accuracy", 0.0)
-        except Exception as e:
-            logger.warning("Error during quick robustness computation: %s", e)
-            return 0.0
+            accuracy = metrics.get("accuracy")
+            if "error" in metrics or not isinstance(accuracy, (int, float)):
+                return None
+            accuracy = float(accuracy)
+            return accuracy if math.isfinite(accuracy) and 0.0 <= accuracy <= 1.0 else None
+        except Exception:
+            logger.warning("Error during quick robustness computation", exc_info=True)
+            return None
+
+    if is_classifier:
+        if tokenizer is None or not hasattr(base_dataset, "map"):
+            return None
+        columns = getattr(base_dataset, "column_names", [])
+        if text_column not in columns or label_column not in columns:
+            logger.warning(
+                "Classifier convergence probe requires text column '%s' and label column '%s'.",
+                text_column,
+                label_column,
+            )
+            return None
 
     try:
-        subset = base_dataset.shuffle(seed=42).select(range(min(subset_size, len(base_dataset))))
-        distorted = subset.map(
-            lambda example: {
-                **example,
-                text_column: distortion_fn(
-                    example[text_column],
-                    strength=strength,
-                ),
-            },
-            desc="Quick robustness probe",
-        )
+        subset = base_dataset.shuffle(seed=seed).select(range(min(subset_size, len(base_dataset))))
+
+        def distort_example(example, index):
+            previous_state = random.getstate()
+            try:
+                random.seed(seed + index)
+                distorted_text = distortion_fn(example[text_column], strength=strength)
+            finally:
+                random.setstate(previous_state)
+            result = {text_column: distorted_text}
+            if is_classifier:
+                result[label_column] = example[label_column]
+            return result
+
+        distorted = subset.map(distort_example, with_indices=True, desc="Quick validation probe")
 
         def tokenize_fn(examples):
-            return tokenizer(
+            tokenized = tokenizer(
                 examples[text_column],
                 truncation=True,
                 padding="max_length",
                 max_length=max_length,
                 return_tensors="pt",
             )
+            if is_classifier:
+                tokenized["labels"] = examples[label_column]
+            return tokenized
 
         if isinstance(distorted, IterableDataset):
             tokenized = distorted.map(
@@ -331,17 +364,27 @@ def quick_robustness_score(
             dataloader = DataLoader(
                 tokenized,
                 batch_size=batch_size,
-                shuffle=True,
+                shuffle=False,
             )
+        if is_classifier:
+            metrics = classification_metrics(model, dataloader, device)
+            accuracy = metrics.get("accuracy")
+            if "error" in metrics or not isinstance(accuracy, (int, float)):
+                return None
+            accuracy = float(accuracy)
+            return accuracy if math.isfinite(accuracy) and 0.0 <= accuracy <= 1.0 else None
+
         perplexity = compute_perplexity(
             model=model,
             dataloader=dataloader,
             device=device,
         )
-        return _safe_float(1.0 / max(perplexity, 1e-8))
-    except Exception as e:
-        logger.warning("Error during quick robustness computation: %s", e)
-        return 0.0
+        if not math.isfinite(perplexity) or perplexity <= 0:
+            return None
+        return 1.0 / perplexity
+    except Exception:
+        logger.warning("Error during quick robustness computation", exc_info=True)
+        return None
 
 
 def evaluate_cycle(
@@ -355,19 +398,26 @@ def evaluate_cycle(
     max_length: int = 128,
     batch_size: int = 8,
     device="cpu",
+    task_type: Optional[str] = None,
+    label_column: str = "label",
+    seed: int = 42,
 ) -> dict:
     """Lightweight per-cycle probe: clean accuracy + robustness at 3 strengths.
 
     Reuses recall_score() for accuracy and quick_robustness_score() for
     robustness, keeping this cheap enough to run after every training cycle.
     """
-    recall = recall_score(
-        model=model,
-        dataloader=dataloader,
-        tokenizer=tokenizer,
-        device=device,
-    )
-    accuracy = recall["token_accuracy"]
+    if task_type == "seq_classification":
+        clean_metrics = classification_metrics(model, dataloader, device)
+        accuracy = None if "error" in clean_metrics else clean_metrics.get("accuracy")
+    else:
+        recall = recall_score(
+            model=model,
+            dataloader=dataloader,
+            tokenizer=tokenizer,
+            device=device,
+        )
+        accuracy = recall["token_accuracy"]
 
     robustness = {}
     for strength in (0.3, 0.5, 0.7):
@@ -381,6 +431,9 @@ def evaluate_cycle(
             max_length=max_length,
             batch_size=batch_size,
             device=device,
+            task_type=task_type,
+            label_column=label_column,
+            seed=seed,
         )
 
     return {

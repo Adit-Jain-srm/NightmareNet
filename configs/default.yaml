@@ -23,6 +23,8 @@ training:
   auto_terminate: false          # Enable adaptive cycle termination
   convergence_threshold: 0.005   # Minimum robustness delta to continue training
   convergence_patience: 2        # Consecutive non-improving cycles before stopping
+  convergence_probe_seed: 42     # Fixed subset and perturbation seed for convergence probes
+  convergence_probe_ratio: 0.1  # Held-out split reserved for stopping decisions
   batch_size: 8
   learning_rate: 5.0e-5
   nightmare_lr_multiplier: 2.0  # Higher LR for nightmare phase
