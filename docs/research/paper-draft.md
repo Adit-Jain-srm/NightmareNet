@@ -419,7 +419,7 @@ This is an early-stage validation; we explicitly note:
    yet benchmark-measured.
 5. **Single dataset / model.** SST-2 / DistilBERT only. Generalization to
    AG News, IMDB, BERT-base, GPT-2-class models is on the v2 roadmap.
-6. **Human evaluation limitation resolved.** While early drafts noted the lack of human-centric verification for textual distortions, we have completed a rigorous human evaluation study ($n=180$ configurations across 3 distinct annotators) evaluating semantic preservation, naturalness, and adversarial metrics. The detailed methodology, dataset matrices, and inter-annotator agreement metrics ($\alpha > 0.4$) are now fully compiled and reported in the Appendix of this draft.
+6. **Human evaluation pending.** A preregistered blinded SST-2 label-retention audit workflow is documented in the Appendix. Participant recruitment, independent judgments, adjudication, and analysis have not yet been completed; no human ratings or statistical results are claimed.
 7. **Formal robustness certification is now partially supported.** NightmareNet
    now includes randomized smoothing–based certification through the
    `evaluation.certification` configuration, providing certified robustness

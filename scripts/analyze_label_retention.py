@@ -43,8 +43,10 @@ def _interval(values: Sequence[float], seed: int) -> List[Optional[float]]:
     return [round(low, 4), round(high, 4)]
 
 
-def _consensus(judgments: Sequence[str]) -> Optional[str]:
+def _consensus(judgments: Sequence[str], minimum_votes: int = 3) -> Optional[str]:
     """Return strict majority category; ties/no votes remain unresolved."""
+    if len(judgments) < minimum_votes:
+        return None
     counts = Counter(judgments)
     if not counts:
         return None
@@ -102,13 +104,16 @@ def analyze(
                 "sample_id": sample_id,
                 "gold": meta["original_label"],
                 "votes": votes.get(sample_id, []),
-                "consensus": _consensus(votes.get(sample_id, [])),
+                "consensus": _consensus(
+                    votes.get(sample_id, []), int(manifest.get("judgments_per_task", 3))
+                ),
             }
         )
 
     conditions: List[Dict[str, object]] = []
     for condition_index, ((engine, strength), items) in enumerate(sorted(grouped.items())):
-        n = len(items)
+        resolved_items = [item for item in items if item["consensus"] is not None]
+        n = len(resolved_items)
         ambiguous_items = [item for item in items if item["consensus"] == "ambiguous"]
         unresolved_items = [item for item in items if item["consensus"] is None]
         confirmed = [item for item in items if item["consensus"] == item["gold"]]
@@ -120,6 +125,11 @@ def analyze(
         judgments = [judgment for item in items for judgment in item["votes"]]
         judgment_n = len(judgments)
         ambiguous_judgments = sum(j == "ambiguous" for j in judgments)
+        missing_prediction_ids = (
+            sorted(item["sample_id"] for item in confirmed if item["sample_id"] not in predictions)
+            if model_predictions
+            else []
+        )
         prediction_items = [item for item in confirmed if item["sample_id"] in predictions]
         accuracy = (
             sum(predictions[item["sample_id"]] == item["gold"] for item in prediction_items)
@@ -136,12 +146,13 @@ def analyze(
                 "label_flip_count": len(flips),
                 "label_flip_rate": round(len(flips) / n, 4) if n else None,
                 "label_flip_rate_95_ci": _interval(
-                    [float(item in flips) for item in items], manifest["seed"] + condition_index
+                    [float(item in flips) for item in resolved_items],
+                    manifest["seed"] + condition_index,
                 ),
                 "ambiguous_consensus_count": len(ambiguous_items),
                 "ambiguous_consensus_rate": round(len(ambiguous_items) / n, 4) if n else None,
                 "ambiguous_consensus_rate_95_ci": _interval(
-                    [float(item in ambiguous_items) for item in items],
+                    [float(item in ambiguous_items) for item in resolved_items],
                     manifest["seed"] + 100 + condition_index,
                 ),
                 "ambiguous_judgment_count": ambiguous_judgments,
@@ -165,7 +176,11 @@ def analyze(
                     if prediction_items
                     else [None, None]
                 ),
-                "excluded_from_label_preserving_accuracy": n - len(confirmed),
+                "excluded_from_label_preserving_accuracy": len(items) - len(prediction_items)
+                if model_predictions
+                else len(items) - len(confirmed),
+                "missing_prediction_count": len(missing_prediction_ids),
+                "missing_prediction_sample_ids": missing_prediction_ids,
                 "unresolved_sample_ids": [item["sample_id"] for item in unresolved_items],
             }
         )
@@ -173,7 +188,13 @@ def analyze(
     return {
         "protocol": manifest["protocol"],
         "preregistration": manifest,
-        "annotator_count": len({row["annotator_id"] for row in response_rows}),
+        "annotator_count": len(
+            {
+                annotator
+                for sample_annotators in annotators.values()
+                for annotator in sample_annotators
+            }
+        ),
         "response_count": len(response_rows),
         "conditions": conditions,
         "model_accuracy_note": (

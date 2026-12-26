@@ -109,6 +109,12 @@ def generate_evaluation_dataset(output_dir: str = "data/human_eval") -> Tuple[Pa
     """Create randomized blinded tasks and a separate private gold mapping."""
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
+    response_path = output_path / "responses.csv"
+    if response_path.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing responses at {response_path}. "
+            "Choose a new study directory to preserve collected judgments."
+        )
     rows = load_sst2_training_rows()
     from nightmarenet.distortions.registry import get_registry
 
@@ -116,7 +122,6 @@ def generate_evaluation_dataset(output_dir: str = "data/human_eval") -> Tuple[Pa
     task_rows, mapping_rows = build_annotation_records(rows, registry)
     blinded_path = output_path / "blinded_tasks.csv"
     mapping_path = output_path / "master_mapping.csv"
-    response_path = output_path / "responses.csv"
     with blinded_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=("sample_id", "text"))
         writer.writeheader()
@@ -125,7 +130,7 @@ def generate_evaluation_dataset(output_dir: str = "data/human_eval") -> Tuple[Pa
         writer = csv.DictWriter(handle, fieldnames=tuple(mapping_rows[0]))
         writer.writeheader()
         writer.writerows(mapping_rows)
-    with response_path.open("w", newline="", encoding="utf-8") as handle:
+    with response_path.open("x", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=("annotator_id", "sample_id", "judgment"))
         writer.writeheader()
 

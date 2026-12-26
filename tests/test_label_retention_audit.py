@@ -58,6 +58,7 @@ def test_analysis_separates_preserved_flip_ambiguous_and_unresolved(tmp_path):
     manifest = {
         "protocol": "test",
         "seed": 1,
+        "judgments_per_task": 3,
         "private_mapping_file": "master_mapping.csv",
         "response_file": "responses.csv",
     }
@@ -104,6 +105,53 @@ def test_analysis_separates_preserved_flip_ambiguous_and_unresolved(tmp_path):
     assert condition["model_accuracy_label_preserving"] == 1.0
     assert condition["model_accuracy_denominator"] == 1
     assert condition["unresolved_sample_ids"] == ["open"]
+    assert condition["label_flip_rate"] == 0.3333
+    assert condition["ambiguous_consensus_rate"] == 0.3333
+    assert condition["missing_prediction_count"] == 0
+
+
+def test_analysis_does_not_resolve_tasks_below_preregistered_vote_minimum(tmp_path):
+    manifest = {
+        "protocol": "test",
+        "seed": 1,
+        "judgments_per_task": 3,
+        "private_mapping_file": "master_mapping.csv",
+        "response_file": "responses.csv",
+    }
+    (tmp_path / "preregistration.json").write_text(json.dumps(manifest), encoding="utf-8")
+    mapping = [
+        {"sample_id": "short", "original_label": "positive", "engine": "dream", "strength": "0.3"},
+        {
+            "sample_id": "resolved",
+            "original_label": "negative",
+            "engine": "dream",
+            "strength": "0.3",
+        },
+    ]
+    _write_csv(tmp_path / "master_mapping.csv", mapping[0].keys(), mapping)
+    _write_csv(
+        tmp_path / "responses.csv",
+        ("annotator_id", "sample_id", "judgment"),
+        [
+            {"annotator_id": "a", "sample_id": "short", "judgment": "positive"},
+            {"annotator_id": "b", "sample_id": "short", "judgment": "positive"},
+            {"annotator_id": "a", "sample_id": "resolved", "judgment": "negative"},
+            {"annotator_id": "b", "sample_id": "resolved", "judgment": "negative"},
+            {"annotator_id": "c", "sample_id": "resolved", "judgment": "negative"},
+        ],
+    )
+    _write_csv(
+        tmp_path / "predictions.csv",
+        ("sample_id", "prediction"),
+        [{"sample_id": "resolved", "prediction": "negative"}],
+    )
+
+    condition = analyze(str(tmp_path), str(tmp_path / "predictions.csv"))["conditions"][0]
+
+    assert condition["sample_count"] == 1
+    assert condition["confirmed_label_preserving_count"] == 1
+    assert condition["model_accuracy_label_preserving"] == 1.0
+    assert condition["unresolved_sample_ids"] == ["short"]
 
 
 def test_analysis_rejects_duplicate_annotator_response(tmp_path):
