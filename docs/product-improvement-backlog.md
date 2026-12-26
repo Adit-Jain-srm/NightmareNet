@@ -17,7 +17,7 @@ Tracked through the `consumer-product-improvement` skill's *Analyze → Critique
 - **[shipped]** `SkeletonStatTile` / `SkeletonChart` / `SkeletonRows` — shape-matched loaders; `CommandCenter`, `LiveMetrics`, `ExperimentList` opt-in via `loading` prop.
 - **[shipped]** `RowActionsMenu` on `ExperimentList` rows — Compare / Re-run / Export / Open / Delete with toast feedback. `IconKebab` added to the icon set.
 - **[shipped]** Marketing → `/dashboard` text handoff — `frontend/src/lib/handoff.ts` persists demo input to `sessionStorage`; `DistortionPreview` prefills on mount and fires an info toast.
-- **[shipped]** `/api/v1/copilot/ask` SSE endpoint — heuristic by default, auto-upgrades to OpenAI / Anthropic / Azure OpenAI when keys are set. Unified `{answer, suggestions, model}` shape; `register_copilot_routes(app, limiter)` to share slowapi limiter.
+- **[shipped]** `/api/v1/copilot/ask` SSE endpoint — heuristic by default, auto-upgrades to OpenAI / Anthropic / Azure OpenAI when keys are set. Unified `{answer, suggestions, model}` shape; rate limits use the shared route-tier middleware.
 - **[shipped]** `askCopilot()` typed async generator in API client + `AskNightmareDock` wired to it — streaming with thinking cursor, "powered by" footer, abort-on-close, heuristic fallback on network failure.
 - **[shipped]** `/api/v1/badge/{score}.svg` + `.json` — shields.io-style robustness badge with 5-band color scale, `Cache-Control: max-age=300`. Embed section in `CIIntegration` panel with copy-to-clipboard HTML and Markdown snippets.
 - **[shipped]** `RunDetail` quick-re-run menu — Same / Strength × 1.2 / Strength × 0.8 / Switch to GPT-2 with inline config-diff preview.

@@ -29,4 +29,17 @@ def pytest_configure(config):
 def _disable_api_auth(monkeypatch):
     """Remove API key from env so auth middleware is disabled during tests."""
     monkeypatch.delenv("NIGHTMARENET_API_KEY", raising=False)
-    monkeypatch.setenv("RATELIMIT_ENABLED", "false")
+
+
+@pytest.fixture(autouse=True)
+def _clear_api_rate_limits():
+    """Keep shared API rate-limit counters isolated between tests."""
+    try:
+        from nightmarenet.api.rate_limiting import clear_rate_limits
+    except ImportError:
+        yield
+        return
+
+    clear_rate_limits()
+    yield
+    clear_rate_limits()

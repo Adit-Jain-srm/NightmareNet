@@ -8,7 +8,7 @@
 # connects to them:
 #   - `worker` has no Celery tasks defined yet.
 #   - `api` (nightmarenet/api/app.py) never connects to Postgres or Redis;
-#     rate limiting uses slowapi's in-memory backend.
+#     rate limiting uses the shared middleware's in-memory backend by default.
 #
 # Run the functional stack:
 #   docker compose up api frontend

@@ -39,12 +39,11 @@ logger = logging.getLogger(__name__)
 try:
     from fastapi import Body, FastAPI, HTTPException, Query, Request, UploadFile
     from fastapi.middleware.cors import CORSMiddleware
-    from slowapi.errors import RateLimitExceeded
-    from slowapi.middleware import SlowAPIMiddleware
 
     from nightmarenet.api.auth import APIKeyMiddleware
     from nightmarenet.api.badge import router as badge_router
-    from nightmarenet.api.constants import WEBHOOKS_FILE_PATH, limiter
+    from nightmarenet.api.constants import WEBHOOKS_FILE_PATH
+    from nightmarenet.api.rate_limiting import RateLimitingMiddleware
     from nightmarenet.api.schemas import (
         CompareRequest,
         CompareResponse,
@@ -176,20 +175,12 @@ async def telemetry_middleware(request: Request, call_next):
             raise
 
 
-# --- Rate limiting ---
-_rate_limit_enabled = os.environ.get("RATELIMIT_ENABLED", "true").lower() not in (
-    "false",
-    "0",
-    "off",
-    "no",
-)
-limiter.enabled = _rate_limit_enabled
-app.state.limiter = limiter
-app.add_middleware(SlowAPIMiddleware)  # type: ignore[arg-type]
+# --- Shared route-tier rate limiting ---
+app.add_middleware(RateLimitingMiddleware)
 
 
-@app.exception_handler(RateLimitExceeded)
-async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
+async def _rate_limit_handler(request: Request, exc: Any):
+    """Compatibility handler for callers that still handle a 429 explicitly."""
     from fastapi.responses import JSONResponse
 
     return JSONResponse(
@@ -231,21 +222,20 @@ async def add_api_version_header(request: Request, call_next):
     return response
 
 
-# --- Copilot router (registered here to share the limiter and avoid circular
-#     imports). Heuristic mode works with no extra deps; LLM mode auto-detects
+# --- Copilot routes. Heuristic mode works with no extra deps; LLM mode auto-detects
 #     OPENAI_API_KEY / ANTHROPIC_API_KEY / AZURE_OPENAI_API_KEY at request time.
 from nightmarenet.api.copilot import register_copilot_routes  # noqa: E402
 
-register_copilot_routes(app, limiter)
+register_copilot_routes(app)
 
 # --- Config suggestion router (LLM + heuristic fallback) ---
 from nightmarenet.api.suggest import register_suggest_routes  # noqa: E402
 
-register_suggest_routes(app, limiter)
+register_suggest_routes(app)
 
 from nightmarenet.api.data_optimize import register_data_optimize_routes  # noqa: E402
 
-register_data_optimize_routes(app, limiter)
+register_data_optimize_routes(app)
 
 
 def _char_similarity(a: str, b: str) -> float:
@@ -327,7 +317,6 @@ async def health_check() -> HealthResponse:
     },
     tags=["Distortion"],
 )
-@limiter.limit("60/minute")
 async def generate_dream(
     request: Request, body: DistortionRequest = _DISTORTION_BODY
 ) -> DistortionResponse:
@@ -372,7 +361,6 @@ async def generate_dream(
     },
     tags=["Distortion"],
 )
-@limiter.limit("60/minute")
 async def generate_nightmare(
     request: Request, body: DistortionRequest = _DISTORTION_BODY
 ) -> DistortionResponse:
@@ -417,7 +405,6 @@ async def generate_nightmare(
     },
     tags=["Evaluation"],
 )
-@limiter.limit("10/minute")
 async def evaluate_robustness(
     request: Request, body: RobustnessRequest = _ROBUSTNESS_BODY
 ) -> RobustnessResponse:
@@ -534,7 +521,6 @@ _VALID_MODEL_TYPES = {"causal_lm", "masked_lm", "seq_classification"}
     },
     tags=["Training"],
 )
-@limiter.limit("30/minute")
 async def preview_training_config(
     request: Request, body: TrainingConfigRequest = _TRAINING_CONFIG_BODY
 ) -> TrainingConfigResponse:
@@ -697,7 +683,6 @@ async def preview_training_config(
     deprecated=True,
 )
 @deprecated(sunset="2026-12-01", alternative="/api/v1/evaluate/robustness")
-@limiter.limit("10/minute")
 async def compare_distortions(
     request: Request, body: CompareRequest = _COMPARE_BODY
 ) -> CompareResponse:
@@ -787,7 +772,6 @@ async def compare_distortions(
     },
     tags=["Demo"],
 )
-@limiter.limit("60/minute")
 async def interactive_demo(
     request: Request,
     body: DemoRequest = _DEMO_BODY,
@@ -877,7 +861,6 @@ _MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
     },
     tags=["Upload"],
 )
-@limiter.limit("30/minute")
 async def upload_text_file(request: Request, file: UploadFile) -> UploadResponse:
     """Upload a text file for processing through the distortion pipeline."""
     try:
@@ -948,7 +931,6 @@ _PIPELINE_BODY = Body(...)
     summary="Create and start an E2E pipeline run",
     tags=["pipeline"],
 )
-@limiter.limit("5/minute")
 async def create_pipeline(
     request: Request,
     body: PipelineCreateRequest = _PIPELINE_BODY,
@@ -1147,7 +1129,6 @@ app.include_router(router)
     summary="List all pipeline runs with pagination",
     tags=["pipeline"],
 )
-@limiter.limit("30/minute")
 async def list_runs(
     request: Request,
     offset: int = Query(0, ge=0, description="Number of runs to skip"),

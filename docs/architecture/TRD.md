@@ -156,7 +156,7 @@ sequenceDiagram
 | Model Library | Transformers (HF) | ≥4.35 | Pre-trained model access, tokenizer infrastructure |
 | API Framework | FastAPI | ≥0.100 | Async, OpenAPI auto-docs, Pydantic validation |
 | Validation | Pydantic | v2 | Type-safe request/response, JSON Schema generation |
-| Rate Limiting | slowapi | ≥0.1.9 | Lightweight, FastAPI-native, no external deps |
+| Rate Limiting | Shared API middleware | — | One route-tier policy for standalone and hosted apps; optional Redis counter store |
 | Frontend | Next.js | 14 | App Router, RSC, production-ready React framework |
 | Styling | Tailwind CSS | v4 | Utility-first, `@theme inline` for design tokens |
 | Animation | Framer Motion | ≥10 | Declarative animations, layout transitions |

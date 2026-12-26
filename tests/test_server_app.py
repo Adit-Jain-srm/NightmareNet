@@ -5,17 +5,18 @@ exception handlers, mounted sub-routers, session management, and API versioning.
 """
 
 import os
-import sys
 from unittest import mock
+
 import pytest
 
 pytest.importorskip("fastapi")
 pytest.importorskip("sqlalchemy")
 
 from fastapi.testclient import TestClient
-from nightmarenet_server import __version__ as server_version
-from nightmarenet import __version__ as core_version
+
 import nightmarenet_server.app as server_app_module
+from nightmarenet import __version__ as core_version
+from nightmarenet_server import __version__ as server_version
 
 
 @pytest.fixture
@@ -37,6 +38,17 @@ def client():
                 yield c
 
 
+@pytest.fixture(autouse=True)
+def isolate_shared_rate_limits():
+    from nightmarenet.api.rate_limiting import clear_rate_limits
+
+    clear_rate_limits()
+    server_app_module.reset_shutdown_state()
+    yield
+    server_app_module.reset_shutdown_state()
+    clear_rate_limits()
+
+
 def test_hosted_health_endpoint_schema_and_version(client: TestClient):
     """Test /api/v1/server/health returns 200 with expected schema and versions."""
     response = client.get("/api/v1/server/health")
@@ -47,6 +59,35 @@ def test_hosted_health_endpoint_schema_and_version(client: TestClient):
     assert data["core_version"] == core_version
     assert "oauth_enabled" in data
     assert "sso_enabled" in data
+
+
+def test_standalone_and_hosted_share_rate_limit_policy(client: TestClient):
+    """Mounted core routes are charged once at the same tier in either app."""
+    from nightmarenet.api.app import app as standalone_app
+    from nightmarenet.api.rate_limiting import clear_rate_limits
+
+    clear_rate_limits()
+    with TestClient(standalone_app) as standalone_client:
+        standalone_response = standalone_client.get("/api/v1/pipeline/runs")
+        standalone_import = [
+            standalone_client.post("/api/v1/data/import", json={}) for _ in range(4)
+        ]
+
+    clear_rate_limits()
+    hosted_response = client.get("/api/v1/pipeline/runs")
+    hosted_import = [client.post("/api/v1/data/import", json={}) for _ in range(4)]
+
+    assert standalone_response.status_code == hosted_response.status_code == 200
+    assert standalone_response.headers["X-RateLimit-Limit"] == "30"
+    assert hosted_response.headers["X-RateLimit-Limit"] == "30"
+    assert standalone_response.headers["X-RateLimit-Remaining"] == "29"
+    assert hosted_response.headers["X-RateLimit-Remaining"] == "29"
+    assert [response.status_code for response in standalone_import] == [422, 422, 422, 429]
+    assert [response.status_code for response in hosted_import] == [422, 422, 422, 429]
+    assert standalone_import[0].headers["X-RateLimit-Limit"] == "3"
+    assert hosted_import[0].headers["X-RateLimit-Limit"] == "3"
+    assert standalone_import[-1].headers["X-RateLimit-Remaining"] == "0"
+    assert hosted_import[-1].headers["X-RateLimit-Remaining"] == "0"
 
 
 def test_hosted_health_with_oauth_and_sso_env_flags():
@@ -101,7 +142,9 @@ def test_cors_disallows_unconfigured_origins(client: TestClient):
         "Access-Control-Request-Method": "GET",
     }
     response = client.options("/api/v1/server/health", headers=headers)
-    assert response.headers.get("access-control-allow-origin") != "https://malicious-site.example.com"
+    assert (
+        response.headers.get("access-control-allow-origin") != "https://malicious-site.example.com"
+    )
 
 
 def test_unknown_route_returns_json_404(client: TestClient):
@@ -170,7 +213,9 @@ def test_request_id_and_audit_middleware_headers(client: TestClient):
 
 def test_cors_origin_parser_helper():
     """Test _cors_origins parsing helper with various environment configurations."""
-    with mock.patch.dict(os.environ, {"NIGHTMARENET_CORS_ORIGINS": "https://a.com, https://b.com , "}):
+    with mock.patch.dict(
+        os.environ, {"NIGHTMARENET_CORS_ORIGINS": "https://a.com, https://b.com , "}
+    ):
         origins = server_app_module._cors_origins()
         assert origins == ["https://a.com", "https://b.com"]
 
@@ -188,7 +233,9 @@ def test_create_app_returns_none_when_fastapi_unavailable():
 
 def test_init_db_safe_handles_exceptions_gracefully():
     """Test _init_db_safe does not raise uncaught exceptions on database init errors."""
-    with mock.patch("nightmarenet_server.models.base.init_db", side_effect=Exception("DB connection error")):
+    with mock.patch(
+        "nightmarenet_server.models.base.init_db", side_effect=Exception("DB connection error")
+    ):
         # Should catch and log error rather than crashing
         server_app_module._init_db_safe()
 
@@ -243,7 +290,12 @@ def test_api_keys_minting_success_flow(client: TestClient):
     ):
         response = client.post(
             "/api/v1/keys",
-            json={"org_id": "org_abc", "user_id": "user_xyz", "name": "ci-key", "scopes": ["read", "write"]},
+            json={
+                "org_id": "org_abc",
+                "user_id": "user_xyz",
+                "name": "ci-key",
+                "scopes": ["read", "write"],
+            },
         )
         assert response.status_code == 200
         data = response.json()
@@ -277,7 +329,9 @@ def test_session_middleware_configured_when_available():
             app = server_app_module.create_app()
             assert app is not None
             middleware_classes = [m.cls.__name__ for m in app.user_middleware]
-            assert "SessionMiddleware" in middleware_classes or "CORSMiddleware" in middleware_classes
+            assert (
+                "SessionMiddleware" in middleware_classes or "CORSMiddleware" in middleware_classes
+            )
 
 
 def test_openapi_info_schema_metadata(client: TestClient):
@@ -314,7 +368,9 @@ def test_audit_immutability_guards_registration_failure():
         "nightmarenet_server.audit.logger.register_immutability_guards",
         side_effect=Exception("Guard registration failed"),
     ):
-        with mock.patch("nightmarenet_server.audit.endpoints.build_audit_router", return_value=None):
+        with mock.patch(
+            "nightmarenet_server.audit.endpoints.build_audit_router", return_value=None
+        ):
             server_app_module._attach_audit(mock_app)
 
 
@@ -341,6 +397,7 @@ def test_default_database_initialization_on_startup():
     """Test database initialization routine executes without crashing on startup event."""
     with mock.patch("nightmarenet_server.app.init_db", create=True):
         server_app_module._init_db_safe()
+
 
 def test_cors_preflight_allows_custom_headers(client: TestClient):
     """Test CORS preflight accepts custom tracing and authorization headers."""

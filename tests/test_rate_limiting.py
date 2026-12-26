@@ -2,39 +2,27 @@ import asyncio
 from unittest import mock
 
 import pytest
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
-from nightmarenet_server.middleware.rate_limiting import (
-    RateLimiter,
-    RateLimitException,
+from nightmarenet.api.rate_limiting import (
     RateLimitingMiddleware,
     clear_rate_limits,
     enforce_rate_limit,
+    get_rate_limit_tier,
 )
 
 
 @pytest.fixture(autouse=True)
 def clean_limits():
     clear_rate_limits()
+    yield
+    clear_rate_limits()
 
 
 @pytest.fixture
 def test_app():
     app = FastAPI()
-
-    # Register exception handler
-    @app.exception_handler(RateLimitException)
-    async def rate_limit_exception_handler(request: Request, exc: RateLimitException):
-        from fastapi.responses import JSONResponse
-
-        return JSONResponse(
-            status_code=429,
-            content={
-                "error": "Rate limit exceeded",
-                "detail": exc.detail,
-            },
-        )
 
     app.add_middleware(RateLimitingMiddleware)
 
@@ -47,18 +35,17 @@ def test_app():
     def login():
         return {"status": "logged_in"}
 
-    @app.post("/api/v1/pipeline/create")
-    def create_pipeline():
+    @app.post("/api/v1/pipeline/123/cancel")
+    def cancel_pipeline():
         return {"status": "created"}
 
     @app.get("/api/v1/pipeline/runs")
     def list_runs():
         return {"status": "runs_list"}
 
-    # ── Explicitly decorated route ──
-    @app.get("/api/v1/explicit-strict", dependencies=[Depends(RateLimiter("STRICT"))])
-    def explicit_strict():
-        return {"status": "explicit"}
+    @app.get("/api/v1/pipeline/123/status")
+    def pipeline_status():
+        return {"status": "running"}
 
     return app
 
@@ -107,13 +94,13 @@ def test_moderate_endpoint_enforces_limit(test_app):
     # MODERATE limit is 30 requests per minute
     # Let's perform 30 requests successfully
     for i in range(30):
-        response = client.post("/api/v1/pipeline/create")
+        response = client.post("/api/v1/pipeline/123/cancel")
         assert response.status_code == 200
         assert response.headers["X-RateLimit-Limit"] == "30"
         assert int(response.headers["X-RateLimit-Remaining"]) == 29 - i
 
     # 31st request should be rate limited
-    response = client.post("/api/v1/pipeline/create")
+    response = client.post("/api/v1/pipeline/123/cancel")
     assert response.status_code == 429
     assert response.headers["X-RateLimit-Limit"] == "30"
     assert response.headers["X-RateLimit-Remaining"] == "0"
@@ -122,26 +109,16 @@ def test_moderate_endpoint_enforces_limit(test_app):
 def test_generous_endpoint_enforces_limit(test_app):
     client = TestClient(test_app)
 
-    # GENEROUS limit is 120 requests per minute
-    # Let's just check the headers are injected correctly
-    response = client.get("/api/v1/pipeline/runs")
+    # Status reads use the GENEROUS tier (120 requests per minute).
+    response = client.get("/api/v1/pipeline/123/status")
     assert response.status_code == 200
     assert response.headers["X-RateLimit-Limit"] == "120"
     assert response.headers["X-RateLimit-Remaining"] == "119"
 
 
-def test_explicit_rate_limiter_dependency_overrides_default(test_app):
-    client = TestClient(test_app)
-
-    # /api/v1/explicit-strict has STRICT limit (5)
-    # even though it is a GET request (default is GENEROUS)
-    for _ in range(5):
-        response = client.get("/api/v1/explicit-strict")
-        assert response.status_code == 200
-        assert response.headers["X-RateLimit-Limit"] == "5"
-
-    response = client.get("/api/v1/explicit-strict")
-    assert response.status_code == 429
+def test_shared_policy_classifies_routes_by_operation():
+    assert get_rate_limit_tier("/api/v1/pipeline/create", "POST") == "STRICT"
+    assert get_rate_limit_tier("/api/v1/pipeline/123/cancel", "POST") == "MODERATE"
 
 
 def test_in_memory_fallback_when_redis_fails():
@@ -149,7 +126,7 @@ def test_in_memory_fallback_when_redis_fails():
     mock_redis = mock.MagicMock()
     mock_redis.pipeline.side_effect = Exception("Redis connection refused")
 
-    target_path = "nightmarenet_server.middleware.rate_limiting.get_redis_client"
+    target_path = "nightmarenet.api.rate_limiting.get_redis_client"
     with mock.patch(target_path, return_value=mock_redis):
         mock_req = mock.MagicMock(spec=Request)
         mock_req.headers = {"X-API-Key": "test_key"}
@@ -160,3 +137,21 @@ def test_in_memory_fallback_when_redis_fails():
         assert exceeded is False
         assert headers["X-RateLimit-Limit"] == "5"
         assert headers["X-RateLimit-Remaining"] == "4"
+
+
+def test_credentials_are_not_stored_in_counter_keys():
+    from nightmarenet.api.rate_limiting import _in_memory_db
+
+    for credential_header, credential in (
+        ("X-API-Key", "secret-api-key-value"),
+        ("Authorization", "Bearer secret-bearer-value"),
+    ):
+        request = mock.MagicMock(spec=Request)
+        request.headers = {credential_header: credential}
+        request.client = mock.MagicMock(host="127.0.0.1")
+        with mock.patch("nightmarenet.api.rate_limiting.get_redis_client", return_value=None):
+            asyncio.run(enforce_rate_limit(request, "STRICT"))
+
+    serialized_keys = " ".join(_in_memory_db)
+    assert "secret-api-key-value" not in serialized_keys
+    assert "secret-bearer-value" not in serialized_keys

@@ -26,7 +26,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import Body, FastAPI, Request
 from pydantic import BaseModel, Field, field_validator
-from slowapi import Limiter
 
 logger = logging.getLogger(__name__)
 
@@ -543,7 +542,7 @@ def _heuristic_suggestions(
 # ---------------------------------------------------------------------------
 
 
-def register_suggest_routes(app: FastAPI, limiter: Limiter) -> None:
+def register_suggest_routes(app: FastAPI, limiter: Optional[Any] = None) -> None:
     """Mount the config suggestion endpoint onto ``app``."""
 
     @app.post(
@@ -552,7 +551,6 @@ def register_suggest_routes(app: FastAPI, limiter: Limiter) -> None:
         tags=["suggest"],
         summary="AI-powered config suggestions",
     )
-    @limiter.limit("10/minute")
     async def suggest_config(
         request: Request,
         body: SuggestConfigRequest = _SUGGEST_BODY,

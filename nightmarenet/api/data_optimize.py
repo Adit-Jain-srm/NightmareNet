@@ -18,7 +18,6 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
-from slowapi import Limiter
 
 logger = logging.getLogger(__name__)
 
@@ -270,7 +269,7 @@ def _run_optimization_sync(
         run.completed_at = time.time()
 
 
-def register_data_optimize_routes(app: Any, limiter: Limiter) -> None:
+def register_data_optimize_routes(app: Any, limiter: Optional[Any] = None) -> None:
     """Mount data optimization routes on the FastAPI app."""
 
     @router.post(
@@ -284,7 +283,6 @@ def register_data_optimize_routes(app: Any, limiter: Limiter) -> None:
             500: {"description": "Internal server error"},
         },
     )
-    @limiter.limit("5/minute")
     async def optimize_data(
         request: Request,
         body: DataOptimizeRequest = _OPTIMIZE_BODY,
@@ -417,7 +415,6 @@ def register_data_optimize_routes(app: Any, limiter: Limiter) -> None:
             503: {"description": "Registry at capacity"},
         },
     )
-    @limiter.limit("5/minute")
     async def start_optimization(
         request: Request,
         body: DataOptimizeRequest = _OPTIMIZE_BODY,
@@ -470,7 +467,6 @@ def register_data_optimize_routes(app: Any, limiter: Limiter) -> None:
             503: {"description": "SDK unavailable"},
         },
     )
-    @limiter.limit("5/minute")
     async def optimize_data_stream(
         request: Request,
         body: DataOptimizeRequest = _STREAM_BODY,
@@ -563,7 +559,6 @@ def register_data_optimize_routes(app: Any, limiter: Limiter) -> None:
             503: {"description": "SDK unavailable"},
         },
     )
-    @limiter.limit("3/minute")
     async def import_and_optimize(
         request: Request,
         body: DataImportRequest = _IMPORT_BODY,
@@ -626,7 +621,6 @@ def register_data_optimize_routes(app: Any, limiter: Limiter) -> None:
             503: {"description": "SDK unavailable"},
         },
     )
-    @limiter.limit("10/minute")
     async def estimate_optimization(
         request: Request,
         body: DataOptimizeRequest = _ESTIMATE_BODY,

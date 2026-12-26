@@ -357,40 +357,10 @@ def create_app() -> Optional[Any]:
         allow_headers=["*"],
     )
 
-    try:
-        from fastapi import Request
-        from fastapi.responses import JSONResponse
+    from nightmarenet.api.rate_limiting import RateLimitingMiddleware
 
-        from nightmarenet_server.middleware.rate_limiting import (
-            RateLimitException,
-            RateLimitingMiddleware,
-        )
-
-        @app.exception_handler(RateLimitException)
-        async def rate_limit_exception_handler(request: Request, exc: RateLimitException):
-            headers = getattr(request.state, "rate_limit_headers", {})
-            return JSONResponse(
-                status_code=429,
-                content={
-                    "error": "Rate limit exceeded",
-                    "detail": exc.detail,
-                },
-                headers=headers,
-            )
-
-        app.add_middleware(RateLimitingMiddleware)
-        logger.info("Successfully registered RateLimitingMiddleware.")
-
-        if core_app is not None and hasattr(core_app, "state"):
-            core_limiter = getattr(core_app.state, "limiter", None)
-            if core_limiter is not None:
-                core_limiter.enabled = False
-                logger.info(
-                    "Disabled core slowapi limiter"
-                    " — hosted tiered middleware handles rate limiting."
-                )
-    except ImportError as e:
-        logger.warning("Could not register RateLimitingMiddleware: %s", e)
+    app.add_middleware(RateLimitingMiddleware)
+    logger.info("Registered shared API rate-limit middleware.")
 
     if SessionMiddleware is not None:
         session_secret = os.environ.get(
@@ -433,9 +403,6 @@ def create_app() -> Optional[Any]:
     _attach_search(app)
     _attach_audit(app)
 
-    if core_app is not None:
-        app.mount("/", core_app)
-
     @app.get("/api/v1/server/health", tags=["System"])
     async def hosted_health() -> Any:
         if _is_shutting_down:
@@ -455,6 +422,9 @@ def create_app() -> Optional[Any]:
                 and os.environ.get("NIGHTMARENET_OIDC_DEFAULT_METADATA_URL")
             ),
         }
+
+    if core_app is not None:
+        app.mount("/", core_app)
 
     return app
 

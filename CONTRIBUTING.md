@@ -214,7 +214,7 @@ pip install -U pip
 pip install -e ".[dev,api]"
 ```
 
-The `dev` extra brings in `pytest`, `ruff`, `mypy`, and the test fixtures. The `api` extra brings in `fastapi`, `uvicorn`, and `slowapi` for the FastAPI service.
+The `dev` extra brings in `pytest`, `ruff`, `mypy`, and the test fixtures. The `api` extra brings in `fastapi`, `uvicorn`, and `httpx` for the FastAPI service.
 
 ### Pre-commit hooks (optional)
 
@@ -293,7 +293,7 @@ NightmareNet has a strict OSS / hosted boundary. Treat it as a hard constraint w
 
 | Package | Purpose | Allowed dependencies |
 |---------|---------|---------------------|
-| `nightmarenet/` | OSS core: distortions, training loop, evaluation, CLI, FastAPI inference endpoints | `torch`, `transformers`, `pydantic`, `fastapi`, `pyyaml`, `slowapi` (optional) |
+| `nightmarenet/` | OSS core: distortions, training loop, evaluation, CLI, FastAPI inference endpoints | `torch`, `transformers`, `pydantic`, `fastapi`, `pyyaml` |
 | `nightmarenet_server/` | Hosted platform: auth, multi-tenant DB, Celery workers, billing | OSS core + `sqlalchemy`, `redis`, `celery`, `stripe`, `psycopg2` |
 | `frontend/` | Next.js 16 dashboard, design system, charts | npm ecosystem only; talks to OSS API or hosted API via `NEXT_PUBLIC_API_URL` / rewrites |
 

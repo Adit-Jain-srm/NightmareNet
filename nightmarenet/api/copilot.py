@@ -33,7 +33,6 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 from fastapi import Body, FastAPI, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from slowapi import Limiter
 
 logger = logging.getLogger(__name__)
 
@@ -674,12 +673,11 @@ async def _build_non_stream_response(body: CopilotAskRequest) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def register_copilot_routes(app: FastAPI, limiter: Limiter) -> None:
-    """Mount the copilot endpoint onto ``app`` with shared rate limiting.
+def register_copilot_routes(app: FastAPI, limiter: Optional[Any] = None) -> None:
+    """Mount the copilot endpoint onto ``app``.
 
-    Called once from :mod:`nightmarenet.api.app` after the limiter is built.
-    Using a registration function (instead of an ``APIRouter`` at import time)
-    keeps the limiter wiring explicit and avoids circular imports.
+    ``limiter`` is accepted for compatibility with earlier integrations. Rate
+    limiting is applied by the shared middleware using the route policy.
     """
 
     @app.post(
@@ -707,7 +705,6 @@ def register_copilot_routes(app: FastAPI, limiter: Limiter) -> None:
             }
         },
     )
-    @limiter.limit("20/minute")
     async def copilot_ask(  # noqa: D401  (FastAPI handler)
         request: Request, body: CopilotAskRequest = _COPILOT_BODY
     ) -> Any:

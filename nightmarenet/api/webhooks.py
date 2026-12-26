@@ -4,7 +4,7 @@ import os
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
-from nightmarenet.api.constants import WEBHOOKS_FILE_PATH, limiter
+from nightmarenet.api.constants import WEBHOOKS_FILE_PATH
 from nightmarenet.api.schemas import (
     ErrorResponse,
     TestWebhookRequest,
@@ -72,7 +72,6 @@ _TEST_WEBHOOK_BODY = Body(...)
     summary="Send a test notification to a webhook URL",
     tags=["notifications"],
 )
-@limiter.limit("5/minute")
 async def test_webhook_endpoint(
     request: Request,
     body: TestWebhookRequest = _TEST_WEBHOOK_BODY,
