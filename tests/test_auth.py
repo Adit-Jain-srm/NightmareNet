@@ -128,8 +128,8 @@ class TestAPIKeyMiddleware:
         response = client.get("/ws/test")
         assert response.status_code == 200
 
-    def test_exempt_referer_localhost_bypasses_auth(self):
-        """Requests from localhost:3000 referer should bypass authentication."""
+    def test_localhost_referer_does_not_bypass_auth(self):
+        """A localhost Referer is not proof that a request has the API key."""
         app = FastAPI()
         app.add_middleware(APIKeyMiddleware, api_key="test-secret-key")
 
@@ -142,10 +142,10 @@ class TestAPIKeyMiddleware:
             "/protected",
             headers={"Referer": "http://localhost:3000/some-page"},
         )
-        assert response.status_code == 200
+        assert response.status_code == 401
 
-    def test_exempt_referer_127_0_0_1_bypasses_auth(self):
-        """Requests from 127.0.0.1:3000 referer should bypass authentication."""
+    def test_loopback_referer_does_not_bypass_auth(self):
+        """A loopback Referer is not proof that a request has the API key."""
         app = FastAPI()
         app.add_middleware(APIKeyMiddleware, api_key="test-secret-key")
 
@@ -158,10 +158,10 @@ class TestAPIKeyMiddleware:
             "/protected",
             headers={"Referer": "http://127.0.0.1:3000/some-page"},
         )
-        assert response.status_code == 200
+        assert response.status_code == 401
 
-    def test_exempt_origin_localhost_bypasses_auth(self):
-        """Requests from localhost:3000 origin should bypass authentication."""
+    def test_localhost_origin_does_not_bypass_auth(self):
+        """An allowed browser Origin must still supply the configured API key."""
         app = FastAPI()
         app.add_middleware(APIKeyMiddleware, api_key="test-secret-key")
 
@@ -173,6 +173,21 @@ class TestAPIKeyMiddleware:
         response = client.get(
             "/protected",
             headers={"Origin": "http://localhost:3000"},
+        )
+        assert response.status_code == 401
+
+    def test_localhost_origin_with_valid_key_passes(self):
+        app = FastAPI()
+        app.add_middleware(APIKeyMiddleware, api_key="test-secret-key")
+
+        @app.get("/protected")
+        def protected():
+            return {"status": "ok"}
+
+        client = TestClient(app)
+        response = client.get(
+            "/protected",
+            headers={"Origin": "http://localhost:3000", "X-API-Key": "test-secret-key"},
         )
         assert response.status_code == 200
 
