@@ -62,17 +62,35 @@ Then it forwards events published by `nightmarenet_server.tasks.training.execute
 }
 ```
 
-The task also publishes terminal messages:
+The task also publishes terminal messages. On success, `metrics` is the
+serialized result of `pipeline.metrics.to_dict()`; it is not a separate
+`metrics.accuracy` object. For example, the completed event has this shape:
 
 ```json
-{"type":"completed","run_id":"run-123","metrics":{"accuracy":0.9}}
+{
+  "type": "completed",
+  "run_id": "run-123",
+  "metrics": {
+    "status": "evaluating",
+    "current_cycle": 1,
+    "total_cycles": 1,
+    "current_phase": "evaluate",
+    "phase_loss": 0.42,
+    "progress_pct": 88.0,
+    "eta_seconds": 0.0,
+    "history": [],
+    "per_cycle_metrics": [],
+    "error": null,
+    "has_report": true
+  }
+}
 ```
 
 ```json
 {"type":"error","run_id":"run-123","error":"Pipeline error"}
 ```
 
-The server forwards either terminal message and then ends the subscription loop and closes the socket. A server shutdown also ends the stream (shutdown code 1001); it does not send the internal `__shutdown__` marker as an application message. A client disconnect is caught, logged, and unsubscribed in the handler's `finally` block. Subscriptions are in-memory and per process; they do not replay earlier events, so connect while the run is active. If a connection drops, reconnecting subscribes to future messages only. The frontend's [`buildRunWsUrl`](../../frontend/src/lib/websocket.ts) and [`useWebSocket`](../../frontend/src/hooks/useWebSocket.ts) reconnect with backoff and refresh run status after reconnect.
+The server forwards either terminal message and then ends the subscription loop and closes the socket. A server shutdown also ends the stream (shutdown code 1001); it does not send the internal `__shutdown__` marker as an application message. A client disconnect is caught, logged, and unsubscribed in the handler's `finally` block. Subscriptions are in-memory and per process; they do not replay earlier events, so connect while the run is active. If a connection drops, reconnecting subscribes to future messages only. The frontend's [`buildRunWsUrl`](../../frontend/src/lib/websocket.ts) and [`useWebSocket`](../../frontend/src/hooks/useWebSocket.ts) reconnect with backoff. `useWebSocket` invokes its optional `onReconnect` callback after reconnecting, but does not fetch or refresh run state itself; the caller must provide a callback that performs any needed refresh.
 
 Minimal browser client:
 
