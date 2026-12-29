@@ -38,6 +38,8 @@ class AtomicCheckpointer:
         config: dict,
         metrics: Optional[dict] = None,
         devices_used: Optional[list[int]] = None,
+        training_state: Optional[dict] = None,
+        tokenizer=None,
     ) -> str:
         """Save state atomically and drop a .complete sentinel."""
         run_dir = os.path.join(self.base_dir, run_id)
@@ -64,6 +66,11 @@ class AtomicCheckpointer:
             opt_path = os.path.join(temp_dir, "optimizer.pt")
             torch.save(optimizer.state_dict(), opt_path)
 
+            if tokenizer is not None:
+                tokenizer.save_pretrained(temp_dir)
+            if training_state is not None:
+                torch.save(training_state, os.path.join(temp_dir, "training_state.pt"))
+
             # 3. RNG States
             rng_path = os.path.join(temp_dir, "rng_state.pt")
             torch.save(
@@ -84,11 +91,15 @@ class AtomicCheckpointer:
             with open(meta_path, "w") as f:
                 json.dump(
                     {
+                        "run_id": run_id,
                         "version": app_version,
                         "timestamp": time.time(),
                         "created_at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
                         "cycle": cycle,
                         "phase": phase,
+                        "phase_completed": (
+                            training_state.get("phase_completed") if training_state else None
+                        ),
                         "config_hash": compute_config_hash(config),
                         "metrics": metrics or {},
                         "devices_used": devices_used or [],

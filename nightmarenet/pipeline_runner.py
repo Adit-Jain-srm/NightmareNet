@@ -98,10 +98,16 @@ class PipelineRunner:
         pipeline: Pipeline,
         on_event: Optional[Callable[[dict], None]] = None,
         tags: Optional[list[str]] = None,
+        parent_run_id: Optional[str] = None,
+        resume_from: Optional[str] = None,
     ) -> None:
         self.id = str(uuid.uuid4())
         self.pipeline = pipeline
         self.pipeline.run_id = self.id
+        if hasattr(self.pipeline, "set_run_id"):
+            self.pipeline.set_run_id(self.id)
+        self.parent_run_id = parent_run_id
+        self.resume_from = resume_from
         self.on_event = on_event
         self.tags = _validate_tags(tags)
         self._thread: Optional[threading.Thread] = None
@@ -127,7 +133,16 @@ class PipelineRunner:
         self._last_heartbeat = self._start_time
 
         # Persist initial run state with tags
-        _persist_run_state(self.id, self.pipeline.config, "running", self._start_time, self.tags)
+        _persist_run_state(
+            self.id,
+            self.pipeline.config,
+            "running",
+            self._start_time,
+            self.tags,
+            ingest_kwargs=ingest_kwargs,
+            parent_run_id=self.parent_run_id,
+            resume_from=self.resume_from,
+        )
         parent_context = otel_context.get_current() if otel_context is not None else None
 
         def _run() -> None:
@@ -222,6 +237,9 @@ class PipelineRunner:
         data["is_running"] = self._thread is not None and self._thread.is_alive()
         data["start_time"] = getattr(self, "_start_time", None)
         data["last_heartbeat"] = getattr(self, "_last_heartbeat", None)
+        if self.parent_run_id is not None:
+            data["parent_run_id"] = self.parent_run_id
+            data["resume_from"] = self.resume_from
         return data
 
     @property
@@ -269,6 +287,134 @@ def get_runner(run_id: str) -> Optional[PipelineRunner]:
     """Retrieve a runner by ID."""
     with _runners_lock:
         return _runners.get(run_id)
+
+
+def _resolve_resume_checkpoint(
+    run_id: str, config: dict[str, Any], checkpoint_path: Optional[str]
+) -> Path:
+    """Choose the latest phase checkpoint or use an explicitly supplied path."""
+    if checkpoint_path:
+        return Path(checkpoint_path)
+
+    root = Path(config.get("training", {}).get("checkpoint_dir", "checkpoints")) / run_id
+    phase_order = {"wake": 0, "dream": 1, "nightmare": 2, "compress": 3}
+    candidates = []
+    if root.is_dir():
+        for path in root.iterdir():
+            match = re.fullmatch(r"cycle-(\d+)-(wake|dream|nightmare|compress)", path.name)
+            if path.is_dir() and match:
+                metadata_path = path / "metadata.json"
+                if metadata_path.is_file():
+                    with metadata_path.open(encoding="utf-8") as f:
+                        metadata = json.load(f)
+                    if metadata.get("phase_completed") is False:
+                        continue
+                candidates.append((int(match.group(1)), phase_order[match.group(2)], path))
+    if not candidates:
+        raise ValueError(f"No phase checkpoint found for run '{run_id}'.")
+    return max(candidates, key=lambda item: (item[0], item[1]))[2]
+
+
+def _validate_resume_checkpoint(path: Path, run_id: str, config: dict[str, Any]) -> None:
+    """Validate the saved phase and training state before creating a new run."""
+    from nightmarenet.distributed.checkpoint import (
+        compute_config_hash,
+        validate_checkpoint_integrity,
+    )
+
+    try:
+        metadata = validate_checkpoint_integrity(str(path), config)
+    except FileNotFoundError as exc:
+        raise ValueError(f"Checkpoint not found: {path}") from exc
+    if metadata.get("run_id") not in (None, run_id):
+        raise ValueError("Checkpoint belongs to a different run.")
+    if metadata["config_hash"] != compute_config_hash(config):
+        raise ValueError("Checkpoint configuration does not match the persisted run.")
+    if metadata["phase"] not in ("wake", "dream", "nightmare", "compress"):
+        raise ValueError("Checkpoint has an invalid training phase.")
+    if not isinstance(metadata["cycle"], int) or metadata["cycle"] < 0:
+        raise ValueError("Checkpoint has an invalid training cycle.")
+    state_path = path / "training_state.pt"
+    if not state_path.is_file() or (
+        metadata.get("run_id") is not None
+        and "training_state.pt" not in metadata.get("file_hashes", {})
+    ):
+        raise ValueError("Checkpoint is missing validated training state.")
+
+    import torch
+
+    try:
+        state = torch.load(state_path, map_location="cpu", weights_only=True)
+    except Exception as exc:
+        raise ValueError("Checkpoint training state could not be loaded.") from exc
+    if (
+        not isinstance(state, dict)
+        or state.get("cycle") != metadata["cycle"]
+        or state.get("phase") != metadata["phase"]
+        or state.get("phase_completed") is False
+        or not isinstance(state.get("history"), list)
+        or not isinstance(state.get("optimizer_state_dict"), dict)
+    ):
+        raise ValueError("Checkpoint training state does not match its phase metadata.")
+
+
+def _create_resume_pipeline(config: dict[str, Any]) -> Pipeline:
+    from nightmarenet.pipeline import Pipeline
+
+    return Pipeline(config=config)
+
+
+def resume_persisted_run(
+    run_id: str,
+    *,
+    checkpoint_path: Optional[str] = None,
+    ingest_kwargs: Optional[dict[str, Any]] = None,
+) -> PipelineRunner:
+    """Start a new run from an interrupted run's latest validated checkpoint.
+
+    The original record and artifacts remain unchanged. Older records without
+    ingestion inputs require ``ingest_kwargs``. An explicit checkpoint path can
+    be used for older checkpoints stored outside the run's directory.
+    """
+    if not run_id or Path(run_id).name != run_id or "\\" in run_id:
+        raise ValueError("Invalid run ID.")
+    run_file = _get_runs_dir() / f"{run_id}.json"
+    if not run_file.is_file():
+        raise FileNotFoundError(f"Persisted run '{run_id}' not found.")
+    with run_file.open(encoding="utf-8") as f:
+        state = json.load(f)
+    if state.get("run_id") != run_id or state.get("status") != "interrupted":
+        raise ValueError("Only persisted interrupted runs can be resumed.")
+    active = get_runner(run_id)
+    if active is not None and active.is_running:
+        raise ValueError("The original run is still running.")
+    config = state.get("config")
+    if not isinstance(config, dict):
+        raise ValueError("Persisted run is missing its configuration.")
+    inputs = ingest_kwargs if ingest_kwargs is not None else state.get("ingest_kwargs")
+    allowed = {"urls", "file_path", "text_content", "hf_dataset", "hf_subset"}
+    sources = {"urls", "file_path", "text_content", "hf_dataset"}
+    if (
+        not isinstance(inputs, dict)
+        or set(inputs) - allowed
+        or sum(bool(inputs.get(key)) for key in sources) != 1
+    ):
+        raise ValueError("Provide the original ingestion inputs to resume this run.")
+
+    checkpoint = _resolve_resume_checkpoint(run_id, config, checkpoint_path)
+    _validate_resume_checkpoint(checkpoint, run_id, config)
+
+    # Keep the stored configuration intact and restore through Trainer's existing path.
+    resume_config = dict(config)
+    resume_config["training"] = dict(config.get("training", {}))
+    resume_config["training"]["resume_from"] = str(checkpoint)
+    pipeline = _create_resume_pipeline(resume_config)
+    runner = PipelineRunner(
+        pipeline, tags=state.get("tags"), parent_run_id=run_id, resume_from=str(checkpoint)
+    )
+    register_runner(runner)
+    runner.start(**inputs)
+    return runner
 
 
 def list_runners() -> list[dict]:
@@ -362,6 +508,10 @@ def _persist_run_state(
     status: str,
     timestamp: float,
     tags: Optional[list[str]] = None,
+    *,
+    ingest_kwargs: Optional[dict[str, Any]] = None,
+    parent_run_id: Optional[str] = None,
+    resume_from: Optional[str] = None,
 ) -> None:
     """Persist initial run state to disk with tags."""
     runs_dir = _get_runs_dir()
@@ -376,6 +526,11 @@ def _persist_run_state(
         "last_heartbeat": timestamp,
         "metrics": {},
     }
+    if ingest_kwargs is not None:
+        state["ingest_kwargs"] = ingest_kwargs
+    if parent_run_id is not None:
+        state["parent_run_id"] = parent_run_id
+        state["resume_from"] = resume_from
 
     _atomic_write_json(run_file, state)
     logger.debug("Persisted run state for %s to %s", run_id, run_file)
