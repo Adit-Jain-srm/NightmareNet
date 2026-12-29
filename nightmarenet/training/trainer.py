@@ -372,7 +372,7 @@ class Trainer:
         logger.info("External stop requested.")
         self._stop_requested = True
 
-    def _save_checkpoint(self, cycle: int, phase: str):
+    def _save_checkpoint(self, cycle: int, phase: str, *, phase_completed: bool = True):
         """Save a model checkpoint after a phase."""
         if not self.training_config.get("save_every_phase", True):
             return
@@ -386,22 +386,7 @@ class Trainer:
         metrics = self.history[-1] if self.history else None
         devices_used = self.device_pool.available_devices if hasattr(self, "device_pool") else []
 
-        path = self.checkpointer.save(
-            run_id=run_id_to_use,
-            cycle=cycle,
-            phase=phase,
-            model=self.model,
-            optimizer=self.optimizer,
-            config=self.config,
-            metrics=metrics,
-            devices_used=devices_used,
-        )
-
-        # Save tokenizer
-        if self.tokenizer is not None:
-            self.tokenizer.save_pretrained(path)
-
-        # Save training state
+        # Include the complete training state in the atomic checkpoint.
         import time
 
         state = {
@@ -412,6 +397,7 @@ class Trainer:
             "scaler_state_dict": self.scaler.state_dict() if self.scaler is not None else None,
             "cycle": cycle,
             "phase": phase,
+            "phase_completed": phase_completed,
             "history": self.history,
             "metadata": {
                 "timestamp": time.time(),
@@ -419,7 +405,18 @@ class Trainer:
                 "trainer_class": self.__class__.__name__,
             },
         }
-        torch.save(state, os.path.join(path, "training_state.pt"))
+        path = self.checkpointer.save(
+            run_id=run_id_to_use,
+            cycle=cycle,
+            phase=phase,
+            model=self.model,
+            optimizer=self.optimizer,
+            config=self.config,
+            metrics=metrics,
+            devices_used=devices_used,
+            training_state=state,
+            tokenizer=self.tokenizer,
+        )
         logger.info("Checkpoint saved: %s (including training state)", path)
 
         try:
@@ -1057,7 +1054,7 @@ class Trainer:
             logger.warning("Training interrupted by KeyboardInterrupt.")
         finally:
             if self._interrupted:
-                self._save_checkpoint(current_cycle, current_phase)
+                self._save_checkpoint(current_cycle, current_phase, phase_completed=False)
                 logger.info("Training interrupted, checkpoint saved.")
             if prev_handler is not None:
                 signal.signal(signal.SIGINT, prev_handler)

@@ -129,6 +129,11 @@ class Pipeline:
             resume_dir=resume_dir,
         )
 
+    def set_run_id(self, run_id: str) -> None:
+        """Assign the runner's ID to the pipeline and its checkpoint context."""
+        self.run_id = run_id
+        self._context.run_id = run_id
+
     # ------------------------------------------------------------------
     # Private helpers (status/progress tracking - not the phases' job)
     # ------------------------------------------------------------------

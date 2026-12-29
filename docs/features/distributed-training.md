@@ -182,6 +182,8 @@ if not pool.should_use_ddp():
 
 ## Related Documentation
 
+- [Persisted pipeline resume](pipeline-resume.md) — resume an interrupted API run.
+
 - [Model Compression](model-compression.md) — the single-GPU compress phase.
 - [Getting Started](../tutorials/getting-started.md) — install and run your first cycle.
 - Config reference: [`configs/benchmark_sst2.yaml`](../../configs/benchmark_sst2.yaml)

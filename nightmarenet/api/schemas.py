@@ -325,6 +325,9 @@ class PipelineCreateRequest(BaseModel):
     nightmare_epochs: int = Field(default=1, ge=1, le=10, description="Nightmare epochs per cycle.")
     learning_rate: float = Field(default=5e-5, gt=0, le=1.0)
     batch_size: int = Field(default=8, ge=1, le=64)
+    save_every_phase: bool = Field(
+        default=False, description="Save phase checkpoints for later resume."
+    )
     max_samples: Optional[int] = Field(
         default=500,
         description="Max training samples (None for unlimited).",
@@ -337,10 +340,23 @@ class PipelineCreateRequest(BaseModel):
     )
 
 
+class PipelineResumeRequest(BaseModel):
+    """Optional overrides for older persisted runs."""
+
+    checkpoint_path: Optional[str] = Field(
+        default=None, description="Explicit checkpoint directory for older runs."
+    )
+    ingest_kwargs: Optional[dict[str, Any]] = Field(
+        default=None, description="Original ingestion inputs if the run did not record them."
+    )
+
+
 class PipelineStatusResponse(BaseModel):
     """Current status of a pipeline run."""
 
     run_id: str
+    parent_run_id: Optional[str] = None
+    resume_from: Optional[str] = None
     status: str
     current_cycle: int = 0
     total_cycles: int = 0

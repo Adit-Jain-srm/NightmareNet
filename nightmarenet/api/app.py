@@ -57,6 +57,7 @@ try:
         HealthResponse,
         PipelineCreateRequest,
         PipelineReportResponse,
+        PipelineResumeRequest,
         PipelineRunsListResponse,
         PipelineStatusResponse,
         RateLimitError,
@@ -982,7 +983,7 @@ async def create_pipeline(
             "weight_decay": 0.01,
             "max_grad_norm": 1.0,
             "gradient_accumulation_steps": 1,
-            "save_every_phase": False,
+            "save_every_phase": body.save_every_phase,
             "checkpoint_dir": "checkpoints",
             "log_dir": "logs",
         },
@@ -1056,6 +1057,30 @@ async def create_pipeline(
     with tracer.start_as_current_span("pipeline.run"):
         runner.start(**ingest_kwargs)
 
+    return PipelineStatusResponse(**runner.status())
+
+
+@app.post(
+    "/api/v1/pipeline/{run_id}/resume",
+    response_model=PipelineStatusResponse,
+    responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}},
+    summary="Resume an interrupted pipeline run",
+    tags=["pipeline"],
+)
+async def resume_pipeline(run_id: str, body: Optional[PipelineResumeRequest] = None):
+    """Start a new run linked to the interrupted run's validated checkpoint."""
+    from nightmarenet.pipeline_runner import resume_persisted_run
+
+    try:
+        runner = resume_persisted_run(
+            run_id,
+            checkpoint_path=body.checkpoint_path if body else None,
+            ingest_kwargs=body.ingest_kwargs if body else None,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(409, str(exc)) from exc
     return PipelineStatusResponse(**runner.status())
 
 

@@ -5,7 +5,6 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
-            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -868,6 +867,12 @@
             "title": "Num Cycles",
             "type": "integer"
           },
+          "save_every_phase": {
+            "default": false,
+            "description": "Save phase checkpoints for later resume.",
+            "title": "Save Every Phase",
+            "type": "boolean"
+          },
           "source_type": {
             "description": "One of: 'urls', 'huggingface', 'text'.",
             "title": "Source Type",
@@ -961,6 +966,38 @@
         "title": "PipelineReportResponse",
         "type": "object"
       },
+      "PipelineResumeRequest": {
+        "description": "Optional overrides for older persisted runs.",
+        "properties": {
+          "checkpoint_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Explicit checkpoint directory for older runs.",
+            "title": "Checkpoint Path"
+          },
+          "ingest_kwargs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original ingestion inputs if the run did not record them.",
+            "title": "Ingest Kwargs"
+          }
+        },
+        "title": "PipelineResumeRequest",
+        "type": "object"
+      },
       "PipelineRunsListResponse": {
         "description": "Paginated response for listing pipeline runs.",
         "properties": {
@@ -1040,6 +1077,17 @@
             "title": "Is Running",
             "type": "boolean"
           },
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
           "phase_loss": {
             "default": 0,
             "title": "Phase Loss",
@@ -1049,6 +1097,17 @@
             "default": 0,
             "title": "Progress Pct",
             "type": "number"
+          },
+          "resume_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume From"
           },
           "run_id": {
             "title": "Run Id",
@@ -3185,6 +3244,86 @@
           }
         },
         "summary": "Get pipeline evaluation report",
+        "tags": [
+          "pipeline"
+        ]
+      }
+    },
+    "/api/v1/pipeline/{run_id}/resume": {
+      "post": {
+        "description": "Start a new run linked to the interrupted run's validated checkpoint.",
+        "operationId": "resume_pipeline_api_v1_pipeline__run_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PipelineResumeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume an interrupted pipeline run",
         "tags": [
           "pipeline"
         ]
