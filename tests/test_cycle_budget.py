@@ -51,17 +51,28 @@ def test_includes_exact_quality_tolerance_boundary():
 
 
 def test_rejects_wrong_or_missing_seed_and_empty_sample_counts():
-    for key, value in (
-        ("seed", 7),
-        ("actual_train_samples", 0),
-        ("actual_eval_samples", 0),
-        ("actual_eval_samples", -1),
+    for key, value, reason in (
+        ("seed", 7, "Live DistilBERT SST-2 validation evidence with seed 42 required."),
+        ("actual_train_samples", 0, "Positive actual training and evaluation counts required."),
+        ("actual_eval_samples", 0, "Positive actual training and evaluation counts required."),
+        ("actual_eval_samples", -1, "Positive actual training and evaluation counts required."),
     ):
         record = _record()
+        for item in record["history"][1:]:
+            item["robustness"] = 0.78
+        valid = select_cycle(record)
+        assert valid["selected_cycles"] == 2
+        assert valid["change_default"]
         record[key] = value
-        assert not select_cycle(record)["change_default"]
+        rejected = select_cycle(record)
+        assert rejected["selected_cycles"] == REFERENCE_CYCLES
+        assert rejected["change_default"] is False
+        assert rejected["reason"] == reason
         del record[key]
-        assert not select_cycle(record)["change_default"]
+        rejected = select_cycle(record)
+        assert rejected["selected_cycles"] == REFERENCE_CYCLES
+        assert rejected["change_default"] is False
+        assert rejected["reason"] == reason
 
 
 def test_rejects_calibration_missing_measurements_and_over_budget():
