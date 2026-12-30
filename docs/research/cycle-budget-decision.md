@@ -20,6 +20,8 @@ cycles. If no prefix qualifies or evidence is missing, retain 3. This rule
 proposes a ceiling for the studied setting. A general default change requires
 review of live evidence across supported settings. Explicit `training.num_cycles`
 overrides continue to take precedence through normal config merging.
+The decision tool requires seed 42 and positive actual training and validation
+sample counts in the live artifact.
 
 ## Run and reproduce
 

@@ -14,6 +14,9 @@ def _record():
         "model": "distilbert-base-uncased",
         "dataset": "glue/sst2",
         "evaluation_split": "validation",
+        "seed": 42,
+        "actual_train_samples": 500,
+        "actual_eval_samples": 200,
         "history": [
             {"cycle": i, "robustness": score, "clean_accuracy": 0.8, "elapsed_seconds": 10}
             for i, score in enumerate([0.70, 0.75, 0.78, 0.782, 0.783], start=1)
@@ -36,6 +39,29 @@ def test_selects_earlier_cycle_when_quality_is_already_sufficient():
     decision = select_cycle(record)
     assert decision["selected_cycles"] == 2
     assert decision["change_default"]
+
+
+def test_includes_exact_quality_tolerance_boundary():
+    record = _record()
+    record["history"] = [
+        {"cycle": i, "robustness": score, "clean_accuracy": 0.8, "elapsed_seconds": 10}
+        for i, score in enumerate([0.061667, 0.066667, 0.066667, 0.066667], start=1)
+    ]
+    assert select_cycle(record)["selected_cycles"] == 1
+
+
+def test_rejects_wrong_or_missing_seed_and_empty_sample_counts():
+    for key, value in (
+        ("seed", 7),
+        ("actual_train_samples", 0),
+        ("actual_eval_samples", 0),
+        ("actual_eval_samples", -1),
+    ):
+        record = _record()
+        record[key] = value
+        assert not select_cycle(record)["change_default"]
+        del record[key]
+        assert not select_cycle(record)["change_default"]
 
 
 def test_rejects_calibration_missing_measurements_and_over_budget():

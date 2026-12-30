@@ -11,6 +11,7 @@ SUPPORTED_MODEL = "distilbert-base-uncased"
 REFERENCE_CYCLES = 3
 QUALITY_TOLERANCE = 0.005
 BUDGET_MULTIPLIER = 1.25
+STUDY_SEED = 42
 
 
 def select_cycle(record: dict[str, Any]) -> dict[str, Any]:
@@ -25,8 +26,16 @@ def select_cycle(record: dict[str, Any]) -> dict[str, Any]:
         or record.get("model") != SUPPORTED_MODEL
         or record.get("dataset") != "glue/sst2"
         or record.get("evaluation_split") != "validation"
+        or record.get("seed") != STUDY_SEED
     ):
-        return {**fallback, "reason": "Live DistilBERT SST-2 validation evidence required."}
+        return {
+            **fallback,
+            "reason": "Live DistilBERT SST-2 validation evidence with seed 42 required.",
+        }
+    for key in ("actual_train_samples", "actual_eval_samples"):
+        count = record.get(key)
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            return {**fallback, "reason": "Positive actual training and evaluation counts required."}
     history = record.get("history", [])
     if not isinstance(history, list) or len(history) < REFERENCE_CYCLES + 1:
         return {**fallback, "reason": "Need the reference and at least one longer run prefix."}
@@ -61,7 +70,9 @@ def select_cycle(record: dict[str, Any]) -> dict[str, Any]:
     budget = rows[REFERENCE_CYCLES - 1]["cumulative_seconds"] * BUDGET_MULTIPLIER
     target = max(row["robustness"] for row in rows) - QUALITY_TOLERANCE
     eligible = [
-        row for row in rows if row["robustness"] >= target and row["cumulative_seconds"] <= budget
+        row
+        for row in rows
+        if row["robustness"] >= target - 1e-12 and row["cumulative_seconds"] <= budget
     ]
     if not eligible:
         return {
