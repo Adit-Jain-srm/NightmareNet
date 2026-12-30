@@ -1,5 +1,9 @@
 # Training convergence analysis — cycle count and early stopping
 
+For the live quality-versus-runtime rule governing default changes, see
+[Cycle count quality and budget rule](cycle-budget-decision.md). The calibrated
+recommendations below are provisional.
+
 **Date:** 2026-07-23
 **Issue:** [#324](https://github.com/Adit-Jain-srm/NightmareNet/issues/324)
 **Config:** [`configs/examples/convergence-study.yaml`](../../configs/examples/convergence-study.yaml)

@@ -1,0 +1,22 @@
+# Live quality and runtime comparison for issue #903.
+model:
+  name: distilbert-base-uncased
+  type: seq_classification
+  num_labels: 2
+  max_length: 128
+dataset:
+  name: glue
+  config: sst2
+  text_column: sentence
+  label_column: label
+  max_samples: 500
+training:
+  num_cycles: 6
+  batch_size: 8
+  learning_rate: 3.0e-5
+seed: 42
+convergence_study:
+  models: [distilbert-base-uncased]
+  train_samples: 500
+  eval_samples: 200
+  output_dir: results/cycle_budget/live

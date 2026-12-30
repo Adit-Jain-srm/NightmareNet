@@ -19,7 +19,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import platform
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
@@ -377,9 +379,13 @@ def run_live_study(
     use_amp = device == "cuda"
 
     _set_seed(seed)
-    raw = load_dataset("glue", "sst2")
-    train = raw["train"].shuffle(seed=seed).select(range(min(train_n, len(raw["train"]))))
-    val = raw["validation"].shuffle(seed=seed).select(range(min(eval_n, len(raw["validation"]))))
+    raw = load_dataset("nyu-mll/glue", "sst2")
+    train_split = raw["train"].shuffle(seed=seed)
+    val_split = raw["validation"].shuffle(seed=seed)
+    train_count = min(train_n, len(train_split))
+    val_count = min(eval_n, len(val_split))
+    train = list(train_split.select(range(train_count)))
+    val = list(val_split.select(range(val_count)))
 
     out_dir.mkdir(parents=True, exist_ok=True)
     all_models: Dict[str, Any] = {}
@@ -395,6 +401,9 @@ def run_live_study(
         nightmare = _build_distorter("nightmare", strength=0.5)
 
         for cycle in range(1, n_cycles + 1):
+            if device == "cuda":
+                torch.cuda.synchronize()
+            cycle_start = time.perf_counter()
             wake_loss = _train_epoch(model, tokenizer, train, device, batch_size, lr, use_amp)
             night_loss = _train_epoch(
                 model,
@@ -413,6 +422,10 @@ def run_live_study(
                     fn = _build_distorter(dtype, strength=strength)
                     accs.append(_evaluate(model, tokenizer, val, device, batch_size, distort_fn=fn))
             score = sum(accs) / len(accs)
+            clean_accuracy = _evaluate(model, tokenizer, val, device, batch_size)
+            if device == "cuda":
+                torch.cuda.synchronize()
+            elapsed_seconds = time.perf_counter() - cycle_start
             scores.append(score)
             history.append(
                 {
@@ -420,9 +433,14 @@ def run_live_study(
                     "wake_loss": wake_loss,
                     "nightmare_loss": night_loss,
                     "robustness": round(score, 6),
+                    "clean_accuracy": round(clean_accuracy, 6),
+                    "elapsed_seconds": elapsed_seconds,
                 }
             )
-            print(f"  cycle {cycle:02d}: robustness={score:.4f}")
+            print(
+                f"  cycle {cycle:02d}: robustness={score:.4f}, seconds={elapsed_seconds:.2f}",
+                flush=True,
+            )
 
         info = diminishing_returns_cycle(scores, target_fraction=target_fraction)
         record = {
@@ -432,6 +450,19 @@ def run_live_study(
             "n_cycles": n_cycles,
             "train_samples": train_n,
             "eval_samples": eval_n,
+            "actual_train_samples": len(train),
+            "actual_eval_samples": len(val),
+            "seed": seed,
+            "dataset": "glue/sst2",
+            "evaluation_split": "validation",
+            "timing_scope": "training and held-out clean/distorted evaluation per cycle",
+            "hardware": {
+                "platform": platform.platform(),
+                "processor": platform.processor(),
+                "torch_version": str(torch.__version__),
+                "cpu_threads": torch.get_num_threads(),
+                "cuda_device": torch.cuda.get_device_name() if device == "cuda" else None,
+            },
             "robustness_by_cycle": [round(s, 6) for s in scores],
             "history": history,
             "diminishing_returns": info,
