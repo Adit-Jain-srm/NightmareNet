@@ -1,0 +1,13 @@
+{
+  "run_id": "demo-run-b",
+  "label": "demo-agnews-baseline",
+  "metric": "Robustness AUC",
+  "unit": "score",
+  "is_demo": true,
+  "cycles": [
+    { "cycle": 1, "value": 0.44, "phase": "wake" },
+    { "cycle": 2, "value": null, "phase": "dream" },
+    { "cycle": 3, "value": 0.53, "phase": "nightmare" },
+    { "cycle": 4, "value": 0.58, "phase": "compress", "provisional": true }
+  ]
+}

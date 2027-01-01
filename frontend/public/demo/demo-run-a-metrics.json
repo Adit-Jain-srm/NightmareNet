@@ -1,0 +1,14 @@
+{
+  "run_id": "demo-run-a",
+  "label": "demo-wikitext-v3",
+  "metric": "Robustness AUC",
+  "unit": "score",
+  "is_demo": true,
+  "cycles": [
+    { "cycle": 1, "value": 0.52, "phase": "wake" },
+    { "cycle": 2, "value": 0.61, "phase": "dream" },
+    { "cycle": 3, "value": null, "phase": "nightmare" },
+    { "cycle": 4, "value": 0.74, "phase": "compress" },
+    { "cycle": 5, "value": 0.79, "phase": "compress", "provisional": true }
+  ]
+}
