@@ -519,6 +519,7 @@ body {
 .animate-cursor-blink { animation: cursor-blink 1s step-end infinite; }
 .animate-ripple { animation: ripple 1.5s ease-out infinite; }
 .animate-smooth-bounce { animation: smooth-bounce 2s ease-in-out infinite; }
+.hero-scroll-hint { animation: smooth-bounce 2s ease-in-out 3; }
 
 .animate-data-flow {
   background: linear-gradient(
