@@ -90,17 +90,37 @@ export function CycleMetricsChart({ series, className = "" }: CycleMetricsChartP
 
     const rawMin = validValues.length > 0 ? Math.min(...validValues) : 0;
     const rawMax = validValues.length > 0 ? Math.max(...validValues) : 1;
-    const valuePadding = rawMax === rawMin ? Math.max(0.1, Math.abs(rawMax) * 0.1 || 0.1) : (rawMax - rawMin) * 0.12;
-    const yMin = rawMin - valuePadding;
-    const yMax = rawMax + valuePadding;
-    const ySpan = Math.max(1e-6, yMax - yMin);
+    // Derive the span from halved values so subtracting two extreme finite
+    // values cannot overflow to Infinity.
+    const halfSpan = rawMax / 2 - rawMin / 2;
+    const valuePadding =
+      rawMax === rawMin
+        ? Math.max(0.1, Math.abs(rawMax) * 0.1 || 0.1)
+        : Number.isFinite(halfSpan)
+          ? halfSpan * 0.24
+          : 0;
+    let yMin = rawMin - valuePadding;
+    let yMax = rawMax + valuePadding;
+    let ySpan = Math.max(1e-6, yMax - yMin);
+    // Reject geometry that overflowed into non-finite values so toY, the ticks,
+    // and the markers never render NaN/Infinity coordinates.
+    if (!Number.isFinite(ySpan) || !Number.isFinite(yMin) || !Number.isFinite(yMax)) {
+      yMin = 0;
+      yMax = 1;
+      ySpan = 1;
+    }
 
     const toX = (cycle: number) =>
       sortedPoints.length <= 1
         ? pad.left + innerW / 2
         : pad.left + ((cycle - minCycle) / cycleSpan) * innerW;
 
-    const toY = (value: number) => pad.top + (1 - (value - yMin) / ySpan) * innerH;
+    const toY = (value: number) => {
+      // Clamp into the axis range so an extreme input cannot overflow the
+      // affine transform into Infinity/NaN coordinates.
+      const clamped = Math.min(yMax, Math.max(yMin, value));
+      return pad.top + (1 - (clamped - yMin) / ySpan) * innerH;
+    };
 
     // Build contiguous line segments broken explicitly at every missing cycle.
     const segments: string[] = [];
@@ -120,7 +140,7 @@ export function CycleMetricsChart({ series, className = "" }: CycleMetricsChartP
       segments.push(current.join(" "));
     }
 
-    const yTicks = [yMin, (yMin + yMax) / 2, yMax].map((v) => ({
+    const yTicks = [yMin, yMin / 2 + yMax / 2, yMax].map((v) => ({
       value: v,
       y: toY(v),
     }));

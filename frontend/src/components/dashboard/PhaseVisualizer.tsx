@@ -14,8 +14,8 @@ const DEMO_RUNS: RunCycleSeries[] = [
     label: "demo-wikitext-v3",
     metricName: "Robustness AUC",
     unit: "score",
-    sourceUrl: "/api/v1/pipelines/demo-run-a/report",
-    sourceLabel: "demo-run-a/report",
+    sourceUrl: "/demo/demo-run-a-metrics.json",
+    sourceLabel: "demo-run-a-metrics.json",
     isDemo: true,
     points: [
       { cycle: 1, value: 0.52, phase: "wake" },
@@ -30,8 +30,8 @@ const DEMO_RUNS: RunCycleSeries[] = [
     label: "demo-agnews-baseline",
     metricName: "Robustness AUC",
     unit: "score",
-    sourceUrl: "/api/v1/pipelines/demo-run-b/report",
-    sourceLabel: "demo-run-b/report",
+    sourceUrl: "/demo/demo-run-b-metrics.json",
+    sourceLabel: "demo-run-b-metrics.json",
     isDemo: true,
     points: [
       { cycle: 1, value: 0.44, phase: "wake" },

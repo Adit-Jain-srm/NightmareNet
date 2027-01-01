@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -110,6 +112,24 @@ describe("CycleMetricsChart", () => {
     expect(screen.queryByTestId("cycle-metrics-svg")).not.toBeInTheDocument();
   });
 
+  it("does not emit NaN or Infinity geometry when the value span overflows", () => {
+    const extreme: RunCycleSeries = {
+      runId: "extreme-run",
+      label: "extreme",
+      metricName: "Robustness AUC",
+      unit: "score",
+      sourceUrl: "/demo/extreme-metrics.json",
+      points: [
+        { cycle: 1, value: Number.MAX_VALUE },
+        { cycle: 2, value: -Number.MAX_VALUE },
+      ],
+    };
+    render(<CycleMetricsChart series={extreme} />);
+    const svg = screen.getByTestId("cycle-metrics-svg");
+    expect(svg.outerHTML).not.toContain("NaN");
+    expect(svg.outerHTML).not.toContain("Infinity");
+  });
+
   it("switches runs cleanly without carrying previous values forward", () => {
     const t0 = performance.now();
     const { rerender } = render(<CycleMetricsChart series={RUN_ALPHA} />);
@@ -165,5 +185,30 @@ describe("PhaseVisualizer run selector integration", () => {
     );
     expect(screen.getByTestId("cycle-metrics-summary").textContent).toContain("beta-agnews");
     expect(screen.getByTestId("cycle-metrics-summary").textContent).not.toContain("alpha-wikitext");
+  });
+
+  it("resolves every demo run's source link to a bundled artifact", () => {
+    render(<PhaseVisualizer activePhase={1} />);
+
+    const select = screen.getByLabelText("Run");
+    const optionValues = Array.from(select.querySelectorAll("option")).map(
+      (option) => option.getAttribute("value") ?? "",
+    );
+    expect(optionValues.length).toBeGreaterThan(0);
+
+    for (const runId of optionValues) {
+      fireEvent.change(select, { target: { value: runId } });
+      const link = screen.getByTestId("cycle-metrics-section").querySelector("a");
+      expect(link).not.toBeNull();
+      const href = link?.getAttribute("href") ?? "";
+      expect(href.startsWith("/demo/")).toBe(true);
+
+      const artifactPath = path.join(process.cwd(), "public", href.replace(/^\//, ""));
+      expect(fs.existsSync(artifactPath)).toBe(true);
+      const artifact = JSON.parse(fs.readFileSync(artifactPath, "utf-8"));
+      expect(artifact.run_id).toBe(runId);
+      expect(Array.isArray(artifact.cycles)).toBe(true);
+      expect(artifact.cycles.length).toBeGreaterThan(0);
+    }
   });
 });
