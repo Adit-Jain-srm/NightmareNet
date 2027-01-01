@@ -141,7 +141,9 @@ def generate_report(evaluator: Any, comparison: dict[str, Any]) -> str:
     """
 
     def _fmt(val: Any, signed: bool = False) -> str:
-        """Format a metric value: floats get .4f, others pass through."""
+        """Format a metric value: floats get .4f, None becomes N/A."""
+        if val is None:
+            return "N/A"
         if isinstance(val, float):
             return f"{val:+.4f}" if signed else f"{val:.4f}"
         return str(val)
@@ -262,11 +264,39 @@ def generate_report(evaluator: Any, comparison: dict[str, Any]) -> str:
                 [
                     "",
                     "**Statistical Significance (Bootstrap CI)**",
+                    f"- Estimand: {sig.get('estimand', 'N/A')}",
+                    f"- Resampling unit: {sig.get('resampling_unit', 'N/A')} "
+                    f"(n={sig.get('sample_size', 'N/A')})",
                     f"- Delta mean: {_fmt(sig.get('delta_mean', 0.0), signed=True)}",
                     f"- 95% CI: [{_fmt(sig.get('ci_lower', 0.0))}, "
                     f"{_fmt(sig.get('ci_upper', 0.0))}]",
                     f"- p-value: {sig.get('p_value', 1.0):.4f}",
                     f"- Verdict: {sig_verdict} (α={sig.get('alpha', 0.05)})",
+                ]
+            )
+        elif sig and sig.get("method") == "descriptive_only":
+            lines.extend(
+                [
+                    "",
+                    "**Robustness Comparison (Descriptive Only)**",
+                    f"- Estimand: {sig.get('estimand', 'mean_delta_across_strengths')}",
+                    f"- Delta mean: {_fmt(sig.get('delta_mean'), signed=True)}",
+                    f"- Resampling unit: {sig.get('resampling_unit', 'none')} (n=0)",
+                    "- Note: inferential significance is suppressed because only aggregate "
+                    "per-strength scores are available.",
+                ]
+            )
+        elif sig and sig.get("method") in ("insufficient_data", "unavailable"):
+            reason = sig.get("reason") or "too few paired observations to estimate uncertainty."
+            lines.extend(
+                [
+                    "",
+                    "**Robustness Comparison (Inference Unavailable)**",
+                    f"- Estimand: {sig.get('estimand', 'N/A')}",
+                    f"- Resampling unit: {sig.get('resampling_unit', 'N/A')} "
+                    f"(n={sig.get('sample_size', 0)})",
+                    f"- Reason: {reason}",
+                    "- Note: no confidence interval, p-value, or significance verdict is reported.",
                 ]
             )
 

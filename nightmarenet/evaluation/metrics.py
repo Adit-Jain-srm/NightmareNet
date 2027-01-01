@@ -645,6 +645,7 @@ def robustness_score(
         return res
 
     perplexities = []
+    per_example_scores: dict[str, list[float]] = {}
     failures_data = []
 
     orig_preds = []
@@ -729,6 +730,8 @@ def robustness_score(
             dist_ppls = []
 
         dist_confs = [1.0 / max(p, 1e-8) for p in dist_ppls]
+        for i, score in enumerate(dist_confs):
+            per_example_scores.setdefault(str(i), []).append(score)
         for i in range(len(baseline_confs)):
             if i >= len(dist_confs):
                 break
@@ -799,6 +802,8 @@ def robustness_score(
         "auc_robustness": _safe_float(auc),
         "failure_categories": failure_categories,
     }
+    if per_example_scores:
+        res["per_example_scores"] = per_example_scores
     if export_failures:
         res["per_sample_data"] = failures_data
     ranked_failures = rank_failures(all_failures)

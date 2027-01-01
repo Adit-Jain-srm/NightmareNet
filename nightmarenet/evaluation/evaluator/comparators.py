@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from nightmarenet.evaluation.evaluator.runners import _bootstrap_ci
+from nightmarenet.evaluation.evaluator.runners import _estimate_robustness_uncertainty
 
 
 def compare_results(
@@ -57,30 +57,15 @@ def compare_results(
                 deltas[key] = trained_val - baseline_val
         metric_comparison["deltas"] = deltas
 
-        # Add statistical significance testing for robustness (per-strength scores)
+        # Estimate robustness uncertainty using paired seeds or paired examples.
+        # When only aggregate per-strength scores exist, suppress inferential significance.
         if metric_name == "robustness":
-            if "accuracies" in baseline:
-                baseline_scores = baseline.get("accuracies", [])
-                trained_scores = trained.get("accuracies", [])
-            else:
-                baseline_perplexities = baseline.get("perplexities", [])
-                trained_perplexities = trained.get("perplexities", [])
-                baseline_scores = (
-                    [1.0 / max(p, 1e-8) for p in baseline_perplexities]
-                    if baseline_perplexities
-                    else []
-                )
-                trained_scores = (
-                    [1.0 / max(p, 1e-8) for p in trained_perplexities]
-                    if trained_perplexities
-                    else []
-                )
-            if baseline_scores and trained_scores:
-                significance = _bootstrap_ci(
-                    baseline_scores,
-                    trained_scores,
-                    alpha=evaluator.significance_alpha,
-                )
+            significance = _estimate_robustness_uncertainty(
+                baseline,
+                trained,
+                alpha=evaluator.significance_alpha,
+            )
+            if significance is not None:
                 metric_comparison["significance"] = significance
 
         comparison["metrics"][metric_name] = metric_comparison
