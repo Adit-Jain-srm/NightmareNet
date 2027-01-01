@@ -617,3 +617,93 @@ class TestRobustnessUncertainty:
         assert sig["significant"] is False
         assert sig["resampling_unit"] == "seed"
         assert sig["sample_size"] == 1
+
+    def test_truncated_strength_row_marks_result_unavailable(self, tmp_path: Path):
+        """A paired row missing a strength must not silently fall back to a mean
+        while the result still claims normalized-AUC inference (regression for #828)."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        comparison = evaluator.compare(
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.3, 0.5],
+                    "per_example_scores": {
+                        "a": [0.5, 0.4, 0.3],
+                        "b": [0.6, 0.5],  # truncated: missing the 0.5 strength
+                        "c": [0.4, 0.3, 0.2],
+                    },
+                }
+            },
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.3, 0.5],
+                    "per_example_scores": {
+                        "a": [0.7, 0.6, 0.5],
+                        "b": [0.8, 0.7],
+                        "c": [0.6, 0.5, 0.4],
+                    },
+                }
+            },
+        )
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "unavailable"
+        assert sig["inferential"] is False
+        assert sig["significant"] is False
+        assert sig["ci_lower"] is None
+        assert sig["p_value"] is None
+        assert sig["resampling_unit"] == "example"
+
+        report = evaluator.generate_report(comparison)
+        assert "Inference Unavailable" in report
+        assert "- p-value:" not in report
+        assert "statistically significant" not in report
+
+    def test_mismatched_strength_grids_mark_result_unavailable(self, tmp_path: Path):
+        """Baseline and trained runs must share the same strength grid."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        comparison = evaluator.compare(
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.3, 0.5],
+                    "per_example_scores": {"a": [0.5, 0.4, 0.3], "b": [0.6, 0.5, 0.4]},
+                }
+            },
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.5],
+                    "per_example_scores": {"a": [0.7, 0.5], "b": [0.8, 0.6]},
+                }
+            },
+        )
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "unavailable"
+        assert sig["inferential"] is False
+        assert sig["significant"] is False
+
+    def test_unequal_length_aggregate_scores_report_unavailable_delta(self, tmp_path: Path):
+        """Unequal aggregate score lists must not be reported as a zero difference."""
+        evaluator = _make_cert_evaluator(tmp_path, metrics=["robustness"])
+        comparison = evaluator.compare(
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.3, 0.5, 0.7],
+                    "accuracies": [0.5, 0.4, 0.3, 0.2],
+                }
+            },
+            {
+                "robustness": {
+                    "strengths": [0.1, 0.3, 0.5],
+                    "accuracies": [0.8, 0.7, 0.6],
+                }
+            },
+        )
+        sig = comparison["metrics"]["robustness"]["significance"]
+
+        assert sig["method"] == "descriptive_only"
+        assert sig["delta_mean"] is None
+        assert sig["n_strengths"] == 0
+
+        report = evaluator.generate_report(comparison)
+        assert "Descriptive Only" in report
+        assert "- Delta mean: N/A" in report

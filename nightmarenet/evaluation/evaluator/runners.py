@@ -103,15 +103,20 @@ def _bootstrap_ci(
 def _summarize_example_grid(
     values: list[float],
     strengths: list[float] | None = None,
-) -> float:
+) -> float | None:
     """Summarize one example's scores across a strength grid.
 
-    Duplicate strength entries are averaged together so repeating a strength
-    adds no extra weight or independent evidence.
+    Returns None when a strength grid is supplied but does not align with
+    ``values`` (an incomplete/truncated row), so callers can treat the row as
+    unavailable instead of silently substituting an unweighted mean. Duplicate
+    strength entries are averaged together so repeating a strength adds no extra
+    weight or independent evidence.
     """
     arr = np.asarray(values, dtype=float)
-    if strengths is None or len(strengths) != len(values):
+    if strengths is None:
         return float(np.mean(arr))
+    if len(strengths) != len(values):
+        return None
 
     # Group by unique strength value (sorted) and average duplicates.
     grouped: dict[float, list[float]] = {}
@@ -183,6 +188,39 @@ def _estimate_robustness_uncertainty(
         )
         bl_strengths = baseline.get("strengths")
         tr_strengths = trained.get("strengths")
+        # A per-example AUC comparison is only valid when both runs share the
+        # same complete strength grid; otherwise the estimator must not claim AUC.
+        has_grid = bl_strengths is not None or tr_strengths is not None
+        grids_match = (
+            bl_strengths is not None
+            and tr_strengths is not None
+            and [float(s) for s in bl_strengths] == [float(s) for s in tr_strengths]
+        )
+        uses_auc = grids_match and len(set(float(s) for s in bl_strengths)) >= 2
+        estimand = (
+            "delta_normalized_auc_robustness_per_example"
+            if uses_auc
+            else "mean_delta_robustness_per_example"
+        )
+
+        def _unavailable(reason: str) -> dict[str, Any]:
+            return {
+                "delta_mean": None,
+                "ci_lower": None,
+                "ci_upper": None,
+                "p_value": None,
+                "significant": False,
+                "inferential": False,
+                "method": "unavailable",
+                "estimand": estimand,
+                "resampling_unit": "example",
+                "sample_size": 0,
+                "reason": reason,
+            }
+
+        if has_grid and not grids_match:
+            return _unavailable("Baseline and trained runs do not share the same strength grid.")
+
         bl_vals = []
         tr_vals = []
         for ex_id in matched_ids:
@@ -190,20 +228,17 @@ def _estimate_robustness_uncertainty(
             tr_row = tr_examples[ex_id]
             if not bl_row or not tr_row:
                 continue
-            bl_vals.append(_summarize_example_grid(bl_row, bl_strengths))
-            tr_vals.append(_summarize_example_grid(tr_row, tr_strengths))
+            bl_summary = _summarize_example_grid(bl_row, bl_strengths)
+            tr_summary = _summarize_example_grid(tr_row, tr_strengths)
+            if bl_summary is None or tr_summary is None:
+                # A row does not cover the complete strength grid: refuse
+                # inference rather than silently summarizing it with a mean.
+                return _unavailable(
+                    "Paired example rows do not cover the same complete strength grid."
+                )
+            bl_vals.append(bl_summary)
+            tr_vals.append(tr_summary)
 
-        uses_auc = (
-            bl_strengths is not None
-            and tr_strengths is not None
-            and len(set(float(s) for s in bl_strengths)) >= 2
-            and len(set(float(s) for s in tr_strengths)) >= 2
-        )
-        estimand = (
-            "delta_normalized_auc_robustness_per_example"
-            if uses_auc
-            else "mean_delta_robustness_per_example"
-        )
         return _bootstrap_ci(
             bl_vals,
             tr_vals,
@@ -231,14 +266,17 @@ def _estimate_robustness_uncertainty(
     if not baseline_scores or not trained_scores:
         return None
 
+    lengths_match = len(baseline_scores) == len(trained_scores)
+    # Do not report a zero difference when the score lists disagree in length;
+    # an unavailable summary is honest, a fabricated 0.0 is not.
     delta_mean = (
         float(
             np.mean(
                 np.asarray(trained_scores, dtype=float) - np.asarray(baseline_scores, dtype=float)
             )
         )
-        if len(baseline_scores) == len(trained_scores)
-        else 0.0
+        if lengths_match
+        else None
     )
     return {
         "delta_mean": delta_mean,
@@ -251,7 +289,7 @@ def _estimate_robustness_uncertainty(
         "estimand": "mean_delta_across_strengths",
         "resampling_unit": "none",
         "sample_size": 0,
-        "n_strengths": len(baseline_scores) if len(baseline_scores) == len(trained_scores) else 0,
+        "n_strengths": len(baseline_scores) if lengths_match else 0,
         "reason": (
             "Only aggregate per-strength scores are available; strengths reuse "
             "examples and are not independent observations."
