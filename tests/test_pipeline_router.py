@@ -109,6 +109,7 @@ class TestPipelineLifecycleFlow:
             # 7. Report once populated -> 200
             metrics.report_md = "# Evaluation Report"
             metrics.comparison = {"robustness_delta": 0.12}
+            state["has_report"] = True
             report_resp = client.get("/api/v1/pipeline/run-lifecycle-1/report")
             assert report_resp.status_code == 200
             assert report_resp.json()["report_md"] == "# Evaluation Report"

@@ -123,8 +123,12 @@ _PIPELINE_BODY = Body(...)
 async def create_pipeline(
     request: Request,
     body: PipelineCreateRequest = _PIPELINE_BODY,
-):
-    """Create a new pipeline, ingest data, and start training."""
+) -> PipelineStatusResponse:
+    """Create a new pipeline, ingest data, and start training.
+
+    The data source is validated before the runner is constructed and
+    registered, so an invalid request never leaves a stale runner behind.
+    """
     from nightmarenet.pipeline import Pipeline
     from nightmarenet.pipeline_runner import (
         PipelineRunner,
@@ -187,22 +191,9 @@ async def create_pipeline(
         except Exception as e:
             logger.error("Failed to read webhooks in create_pipeline: %s", e)
 
-    tracer = get_tracer()
-
-    with tracer.start_as_current_span("pipeline.create") as span:
-        pipeline = Pipeline(config=config)
-        runner = PipelineRunner(pipeline)
-
-        span.set_attribute("pipeline.source_type", body.source_type)
-        try:
-            register_runner(runner)
-        except RuntimeError as e:
-            raise HTTPException(
-                status_code=503,
-                detail=str(e) or "Pipeline runner registry is at capacity",
-            ) from e
-
-    # Build ingest kwargs
+    # Validate the data source and build ingest kwargs before constructing the
+    # pipeline or registering a runner, so an invalid request never leaves a
+    # stale runner behind.
     ingest_kwargs: dict[str, Any] = {}
     if body.source_type == "urls":
         if not body.urls:
@@ -222,6 +213,19 @@ async def create_pipeline(
 
     tracer = get_tracer()
 
+    with tracer.start_as_current_span("pipeline.create") as span:
+        pipeline = Pipeline(config=config)
+        runner = PipelineRunner(pipeline)
+
+        span.set_attribute("pipeline.source_type", body.source_type)
+        try:
+            register_runner(runner)
+        except RuntimeError as e:
+            raise HTTPException(
+                status_code=503,
+                detail=str(e) or "Pipeline runner registry is at capacity",
+            ) from e
+
     with tracer.start_as_current_span("pipeline.run"):
         runner.start(**ingest_kwargs)
 
@@ -239,7 +243,7 @@ async def create_pipeline(
     summary="Get pipeline run status",
     tags=["pipeline"],
 )
-async def get_pipeline_status(run_id: str):
+async def get_pipeline_status(run_id: str) -> PipelineStatusResponse:
     """Poll the current status and metrics of a pipeline run."""
     from nightmarenet.pipeline_runner import get_runner
 
@@ -260,7 +264,7 @@ async def get_pipeline_status(run_id: str):
     summary="Cancel a running pipeline",
     tags=["pipeline"],
 )
-async def cancel_pipeline(run_id: str):
+async def cancel_pipeline(run_id: str) -> PipelineStatusResponse:
     """Cancel a running pipeline, saving current checkpoint."""
     from nightmarenet.pipeline_runner import get_runner
 
@@ -283,7 +287,7 @@ async def cancel_pipeline(run_id: str):
     summary="Get pipeline evaluation report",
     tags=["pipeline"],
 )
-async def get_pipeline_report(run_id: str):
+async def get_pipeline_report(run_id: str) -> PipelineReportResponse:
     """Retrieve the evaluation report for a completed pipeline."""
     from nightmarenet.pipeline_runner import get_runner
 
@@ -318,7 +322,7 @@ async def list_runs(
     request: Request,
     offset: int = Query(0, ge=0, description="Number of runs to skip"),
     limit: int = Query(50, ge=1, le=200, description="Maximum number of runs to return"),
-):
+) -> PipelineRunsListResponse:
     """List all pipeline runs with pagination support.
 
     Returns a paginated list of pipeline runs (including completed/historical
@@ -345,7 +349,7 @@ async def list_runs(
 
 
 @router.websocket("/ws/runs/{run_id}")
-async def websocket_pipeline_progress(websocket: WebSocket, run_id: str):
+async def websocket_pipeline_progress(websocket: WebSocket, run_id: str) -> None:
     """Stream live pipeline progress events over WebSocket."""
     from nightmarenet.pipeline_runner import get_runner
 

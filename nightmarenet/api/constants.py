@@ -5,6 +5,7 @@ duplication and ensure consistency.
 """
 
 import os
+from typing import Any
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -35,7 +36,7 @@ RATE_LIMIT_HEADERS = {
 }
 
 
-def rate_limit_response(rate_limit_error_model: type) -> dict:
+def rate_limit_response(rate_limit_error_model: type) -> dict[str, Any]:
     """Build a 429 OpenAPI response spec using the given error schema model."""
     return {
         "model": rate_limit_error_model,
