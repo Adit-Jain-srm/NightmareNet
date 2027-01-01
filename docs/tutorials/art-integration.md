@@ -114,12 +114,30 @@ changes under the attack. `mean_perturbation` is the average L2 distance
 between the clean and adversarial inputs. With eight samples and FGSM's
 default one-step query estimate, `query_count` is `8`.
 
+If the model misclassifies every clean sample, there are no clean-correct
+samples to attack and the adapter reports `success_rate=0.0`. That value only
+means the attack had no correctly-classified inputs to work with; it is not
+evidence that the attack failed or that the model is robust.
+
 ### 3. Run a single attack on your own model
 
 Once the local example works, replace `model`, `x_test`, and `y_test` with
 your own `torch.nn.Module` and NumPy arrays. Inputs must have shape
 `(N, *input_shape)` and labels may be integer IDs with shape `(N,)` or one-hot
 arrays with shape `(N, C)`.
+
+Also update the wrapper settings so they match the replacement model and data:
+
+- **`nb_classes`** — the number of output classes the model predicts.
+- **`input_shape`** — the per-sample shape `(C, H, W)` (without the batch
+  dimension) the model expects.
+- **`clip_values`** — the `(min, max)` range of valid input values. ART clips
+  adversarial examples to these bounds, so they must cover your data's actual
+  range. For example, use `(-1.0, 1.0)` for inputs normalized to `[-1, 1]`
+  instead of the `(0.0, 1.0)` used by the synthetic example. A bound that is too
+  narrow clips valid inputs, so the attack no longer follows the gradient sign
+  and the reported `success_rate` reflects the clip bounds rather than the
+  model's true robustness.
 
 ### 4. Run a Full Benchmark (PGD + FGSM + C&W)
 
