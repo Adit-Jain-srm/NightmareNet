@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useState, useRef, useSyncExternalStore } from "react";
+import { motion } from "framer-motion";
 import { ChevronDown, ArrowRight, Zap, LayoutDashboard } from "lucide-react";
 import Logo from "./Logo";
 import gsap from "gsap";
@@ -10,6 +10,34 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(useGSAP);
 
 const WORDS = ["Dream", "Nightmare", "Compress", "Evolve"];
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeToReducedMotion(onChange: () => void): () => void {
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
+}
+
+/**
+ * Subscribes to the reduced-motion media query so the preference is applied
+ * immediately when a visitor changes it, rather than only on mount.
+ */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeToReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot,
+  );
+}
 
 function useTypewriter(words: string[], enabled: boolean, speed = 100, pause = 2000) {
   const [text, setText] = useState(words[0]);
@@ -63,9 +91,13 @@ const stats = [
 ];
 
 export default function Hero() {
-  const prefersReducedMotion = useReducedMotion() !== false;
+  const prefersReducedMotion = usePrefersReducedMotion();
   const typedWord = useTypewriter(WORDS, !prefersReducedMotion, 80, 2500);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const scrollIndicatorClass =
+    "hero-scroll-indicator absolute bottom-8 z-10 flex flex-col items-center gap-2" +
+    (prefersReducedMotion ? "" : " hero-scroll-hint");
 
   useGSAP(() => {
     if (prefersReducedMotion) return;
@@ -207,7 +239,8 @@ export default function Hero() {
           ? { initial: false }
           : { initial: { opacity: 1 }, animate: { opacity: 1 } })}
         transition={{ delay: 0.55, duration: 0.5 }}
-        aria-hidden="true" className={`absolute bottom-8 z-10 flex flex-col items-center gap-2 ${prefersReducedMotion ? "" : "hero-scroll-hint"}`}
+        aria-hidden="true"
+        className={scrollIndicatorClass}
       >
         <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">
           Scroll

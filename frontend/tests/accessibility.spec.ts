@@ -19,8 +19,9 @@ for (const { name, path } of routes) {
       });
 
       // Wait for the last entrance on each route so axe measures settled text contrast.
+      // The hero marker must exist in both reduced-motion and standard-motion modes.
       const lastEntrance = path === "/"
-        ? page.locator("#hero .animate-smooth-bounce")
+        ? page.locator("#hero .hero-scroll-indicator")
         : page.locator("main section").filter({
             has: page.getByRole("heading", { name: "Audit Trail" }),
           });
